@@ -32,15 +32,15 @@
       POPUPS: 16
     },
     SEED_BOARD: [
-      { name: "CLAUS", score: 5200, maxCombo: 8, seed: true },
-      { name: "RUDY", score: 3600, maxCombo: 6, seed: true },
-      { name: "PIP", score: 2200, maxCombo: 4, seed: true },
-      { name: "ELF", score: 1100, maxCombo: 3, seed: true }
+      { name: "CLAUS", score: 4500, maxCombo: 7, seed: true },
+      { name: "RUDY", score: 3200, maxCombo: 5, seed: true },
+      { name: "PIP", score: 2000, maxCombo: 4, seed: true },
+      { name: "ELF", score: 1000, maxCombo: 2, seed: true }
     ],
     COUPONS: [
-      { minScore: 6500, code: "GOLD30", offer: "30% OFF", tier: "Golden Wafer VIP" },
-      { minScore: 3500, code: "CRUNCH20", offer: "20% OFF", tier: "North Pole Pro" },
-      { minScore: 1500, code: "SNOW10", offer: "10% OFF", tier: "Frosty Fan" },
+      { minScore: 5500, code: "GOLD30", offer: "30% OFF", tier: "Golden Wafer VIP" },
+      { minScore: 3000, code: "CRUNCH20", offer: "20% OFF", tier: "North Pole Pro" },
+      { minScore: 1200, code: "SNOW10", offer: "10% OFF", tier: "Frosty Fan" },
       { minScore: 0, code: "CRUNCH5", offer: "5% OFF", tier: "Holiday Starter" }
     ],
     JINGLE_HZ: [659.25, 659.25, 659.25, 0, 659.25, 659.25, 659.25, 0, 659.25, 783.99, 523.25, 587.33, 659.25, 0, 0, 0],
@@ -184,6 +184,7 @@
     laneW: 90,
     boardLeft: 45,
     boardRight: 345,
+    laneTop: 74,
     zoneY: 690,
     zoneH: 88,
     packW: 78,
@@ -192,6 +193,7 @@
     lastLaneTapAt: [0, 0, 0],
     lastFrameAt: 0,
     gameOverAt: 0,
+    resumeGraceTimer: 0,
 
     playerName: sanitizeTag(safeGet(CONFIG.STORAGE_NAME_KEY, "YOU")),
     leaderboard: loadLeaderboard(),
@@ -710,7 +712,7 @@
   }
 
   function spawnWave(isDemo) {
-    const startY = -STATE.packH;
+    const startY = STATE.laneTop - STATE.packH * 0.45;
     if (isDemo) {
       const lane = STATE.spawnCount % CONFIG.LANE_COUNT;
       STATE.spawnCount += 1;
@@ -739,7 +741,7 @@
   }
 
   function triggerLaneBreak(lane) {
-    if (STATE.mode !== "PLAYING") return;
+    if (STATE.mode !== "PLAYING" || STATE.resumeGraceTimer > 0) return;
     STATE.laneFlash[lane] = 1;
 
     const packs = STATE.pools.packs;
@@ -912,6 +914,11 @@
     }
 
     if (STATE.mode === "PAUSED" || STATE.mode === "GAMEOVER") return;
+
+    if (STATE.mode === "PLAYING" && STATE.resumeGraceTimer > 0) {
+      STATE.resumeGraceTimer = Math.max(0, STATE.resumeGraceTimer - dt);
+      return;
+    }
 
     const isDemo = STATE.mode === "TITLE";
     if (!isDemo) {
@@ -1263,7 +1270,7 @@
     ctx.restore();
 
     // 4. 3 Festive Sleigh-Chute Lanes
-    const laneTop = Math.max(70, Math.min(92, H * 0.12));
+    const laneTop = STATE.laneTop;
     const laneBot = STATE.zoneY + STATE.zoneH * 0.5 + 16;
     ctx.save();
     ctx.fillStyle = "rgba(8, 22, 40, 0.72)";
@@ -1303,7 +1310,12 @@
     }
     ctx.restore();
 
-    // 5. Falling Wafer Packs & Coal Bricks
+    // 5 & 6. Falling Wafer Packs, Coal Bricks & Split Halves clipped strictly inside chute board
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(STATE.boardLeft - 24, laneTop, (STATE.boardRight - STATE.boardLeft) + 48, H - laneTop);
+    ctx.clip();
+
     const packs = STATE.pools.packs;
     for (let i = 0; i < packs.length; i += 1) {
       const p = packs[i];
@@ -1373,6 +1385,7 @@
       drawWaferHalf(h.w, h.h, h.side, h.type);
       ctx.restore();
     }
+    ctx.restore();
 
     // 7. Particles & Popups
     const parts = STATE.pools.particles;
@@ -1407,11 +1420,12 @@
     }
     ctx.restore();
 
-    // 8. Live Crumb Mascot during active play (bottom-right clear corner)
+    // 8. Live Crumb Mascot during active play (clear bottom-right spot on both portrait and desktop)
     if (STATE.mode === "PLAYING") {
-      const ms = W < 500 ? 0.68 : 0.96;
-      const mx = W < 500 ? W - 32 : Math.min(W - 56, STATE.boardRight + 54);
-      const my = H - 46 * ms;
+      const isNarrow = W < 600;
+      const ms = isNarrow ? 0.64 : 0.98;
+      const mx = isNarrow ? W - 36 : Math.min(W - 56, STATE.boardRight + 54);
+      const my = isNarrow ? H - 24 : H - 56;
       const hop = STATE.mascotMood === "happy" ? -Math.abs(Math.sin(STATE.ambientTime * 16)) * 10 : 0;
       const wob = STATE.mascotMood === "oops" ? Math.sin(STATE.ambientTime * 34) * 5 : 0;
       ctx.save();
@@ -1438,17 +1452,45 @@
       ctx.lineTo(4, -38);
       ctx.closePath();
       ctx.fill();
+      // Carrot nose
+      ctx.fillStyle = "#ff8f36";
+      ctx.beginPath();
+      ctx.moveTo(0, -13);
+      ctx.lineTo(10, -11);
+      ctx.lineTo(0, -9);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = "#0b1c30";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "900 10px ui-sans-serif, system-ui, sans-serif";
       if (STATE.mascotMood === "happy") {
-        ctx.fillText("^ ^", 0, -13);
+        ctx.fillText("^ ^", 0, -16);
       } else if (STATE.mascotMood === "oops") {
-        ctx.fillText("X X", 0, -13);
+        ctx.fillText("X X", 0, -16);
       } else {
         ctx.beginPath();
-        ctx.arc(-4.5, -15, 2, 0, Math.PI * 2);
-        ctx.arc(4.5, -15, 2, 0, Math.PI * 2);
+        ctx.arc(-4.5, -16, 2, 0, Math.PI * 2);
+        ctx.arc(4.5, -16, 2, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.restore();
+    }
+
+    // 8b. Resume Grace Countdown Banner
+    if (STATE.mode === "PLAYING" && STATE.resumeGraceTimer > 0) {
+      ctx.save();
+      ctx.fillStyle = "rgba(8, 22, 40, 0.86)";
+      ctx.strokeStyle = CONFIG.COLORS.frost;
+      ctx.lineWidth = 2;
+      rrect(ctx, W * 0.5 - 92, H * 0.45 - 24, 184, 48, 14);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = CONFIG.COLORS.gold;
+      ctx.font = "900 18px ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("READY " + STATE.resumeGraceTimer.toFixed(1) + "s", W * 0.5, H * 0.45);
       ctx.restore();
     }
 
@@ -1640,6 +1682,7 @@
     STATE.lastCoalLane = -1;
     STATE.sceneIndex = 0;
     STATE.sceneBannerTimer = 0;
+    STATE.resumeGraceTimer = 0;
     STATE.mascotMood = "idle";
     STATE.mascotTimer = 0;
     STATE.hurtFlash = 0;
@@ -1662,6 +1705,7 @@
   function resumeRun() {
     if (STATE.mode !== "PAUSED") return;
     STATE.mode = "PLAYING";
+    STATE.resumeGraceTimer = 1.2;
     STATE.lastFrameAt = performance.now();
     UI.syncScreens();
   }
@@ -1741,8 +1785,10 @@
     ];
 
     const isShort = h < 480;
-    STATE.zoneH = isShort ? 66 : Math.round(Math.min(96, Math.max(74, h * 0.115)));
-    STATE.zoneY = h - STATE.zoneH * 0.5 - (isShort ? 26 : 54);
+    const isNarrow = w < 600;
+    STATE.laneTop = Math.max(66, Math.min(92, h * 0.12));
+    STATE.zoneH = isShort ? 64 : Math.round(Math.min(94, Math.max(72, h * 0.11)));
+    STATE.zoneY = h - STATE.zoneH * 0.5 - (isShort ? 22 : (isNarrow ? 66 : 54));
     STATE.packW = Math.round(Math.min(STATE.laneW * 0.78, 118));
     STATE.packH = isShort ? 40 : Math.round(Math.min(64, Math.max(46, h * 0.072)));
 
