@@ -522,6 +522,15 @@ input {
   gap: 4px;
 }
 
+.voucher-box.is-locked {
+  background: linear-gradient(140deg, rgba(20, 29, 44, 0.92), rgba(34, 24, 34, 0.9));
+  border-color: rgba(158, 198, 220, 0.35);
+}
+
+.voucher-box.is-locked .voucher-offer {
+  color: #ff8e9b;
+}
+
 .voucher-head,
 .voucher-code-line {
   display: flex;

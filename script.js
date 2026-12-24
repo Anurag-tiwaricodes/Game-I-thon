@@ -99,19 +99,20 @@
 
     // Seeded only on first load if localStorage has no saved leaderboard
     SEED_BOARD: [
-      { name: "CLAUS", score: 5500, maxCombo: 8, seed: true },
-      { name: "FROST", score: 4000, maxCombo: 6, seed: true },
-      { name: "JINGLE", score: 2600, maxCombo: 5, seed: true },
-      { name: "PIP", score: 1500, maxCombo: 3, seed: true },
-      { name: "DASH", score: 800, maxCombo: 2, seed: true }
+      { name: "CLAUS", score: 7000, maxCombo: 9, seed: true },
+      { name: "FROST", score: 5000, maxCombo: 7, seed: true },
+      { name: "JINGLE", score: 3200, maxCombo: 5, seed: true },
+      { name: "PIP", score: 2000, maxCombo: 4, seed: true },
+      { name: "DASH", score: 1000, maxCombo: 2, seed: true }
     ],
 
-    // VIP Tier & Dynamic Reward Code Thresholds
+    // Company-Safe Earned Reward Tiers (No giveaway below MIN_REWARD_SCORE, hard cap at 30% OFF)
+    MIN_REWARD_SCORE: 2000,
+    MAX_REWARD_CAP_PERCENT: 30,
     COUPONS: [
-      { minScore: 5500, prefix: "SNOW30", offer: "30% OFF", tier: "Golden Wafer VIP" },
-      { minScore: 3000, prefix: "SNOW20", offer: "20% OFF", tier: "North Pole Pro" },
-      { minScore: 1200, prefix: "SNOW10", offer: "10% OFF", tier: "Frosty Fan" },
-      { minScore: 0, prefix: "CRUNCH5", offer: "5% OFF", tier: "Holiday Starter" }
+      { minScore: 8000, prefix: "SNOW30", offer: "30% OFF", tier: "Golden Wafer VIP" },
+      { minScore: 4500, prefix: "SNOW20", offer: "20% OFF", tier: "North Pole Pro" },
+      { minScore: 2000, prefix: "SNOW10", offer: "10% OFF", tier: "Frosty Fan" }
     ],
 
     COLORS: {
@@ -332,9 +333,11 @@
     finalCombo: document.getElementById("finalCombo"),
     goDeltaText: document.getElementById("goDeltaText"),
     goBoardList: document.getElementById("goBoardList"),
+    voucherBox: document.getElementById("voucherBox"),
     voucherOffer: document.getElementById("voucherOffer"),
     voucherCode: document.getElementById("voucherCode"),
     voucherTier: document.getElementById("voucherTier"),
+    voucherNote: document.getElementById("voucherNote"),
     barcodeCanvas: document.getElementById("barcodeCanvas"),
     restartBtn: document.getElementById("restartBtn"),
     shareBtn: document.getElementById("shareBtn"),
@@ -919,6 +922,16 @@
     },
 
     getDynamicReward(score, maxCombo) {
+      if (score < CONFIG.MIN_REWARD_SCORE) {
+        const needed = Math.max(0, CONFIG.MIN_REWARD_SCORE - Math.floor(score));
+        return {
+          unlocked: false,
+          offer: "LOCKED",
+          tier: "Need " + needed.toLocaleString() + " more pts",
+          code: "SCORE " + CONFIG.MIN_REWARD_SCORE.toLocaleString() + "+"
+        };
+      }
+
       let tier = CONFIG.COUPONS[CONFIG.COUPONS.length - 1];
       for (let i = 0; i < CONFIG.COUPONS.length; i += 1) {
         if (score >= CONFIG.COUPONS[i].minScore) {
@@ -926,36 +939,32 @@
           break;
         }
       }
-      let suffix;
-      if (score >= 1000) {
-        const kVal = Math.floor(score / 1000);
-        const check = ((score + maxCombo * 7) % 9) + 1;
-        const letter = String.fromCharCode(65 + ((score + maxCombo) % 26));
-        suffix = kVal + "K" + check + letter;
-      } else {
-        suffix = String(Math.max(0, Math.floor(score))).padStart(4, "0");
-      }
+      const kVal = Math.floor(score / 1000);
+      const check = ((score + maxCombo * 7) % 9) + 1;
+      const letter = String.fromCharCode(65 + ((score + maxCombo) % 26));
       return {
+        unlocked: true,
         offer: tier.offer,
         tier: tier.tier,
-        code: tier.prefix + "-" + suffix
+        code: tier.prefix + "-" + kVal + "K" + check + letter
       };
     },
 
     getVipProgress(score) {
-      for (let i = CONFIG.COUPONS.length - 2; i >= 0; i -= 1) {
+      for (let i = CONFIG.COUPONS.length - 1; i >= 0; i -= 1) {
         const target = CONFIG.COUPONS[i];
         if (score < target.minScore) {
-          const prevMin = CONFIG.COUPONS[i + 1].minScore;
+          const prevMin = i === CONFIG.COUPONS.length - 1 ? 0 : CONFIG.COUPONS[i + 1].minScore;
           const span = Math.max(1, target.minScore - prevMin);
           const pct = Math.min(100, Math.max(0, Math.round(((score - prevMin) / span) * 100)));
+          const offLabel = target.offer.replace(" OFF", "");
           return {
-            label: "VIP " + target.offer.replace(" OFF", "") + ": " + target.minScore.toLocaleString(),
+            label: (i === 0 ? "MAX 30% CAP: " : offLabel + " AT ") + target.minScore.toLocaleString(),
             pct
           };
         }
       }
-      return { label: "★ VIP 30% UNLOCKED", pct: 100 };
+      return { label: "★ MAX " + CONFIG.MAX_REWARD_CAP_PERCENT + "% CAP EARNED", pct: 100 };
     },
 
     triggerSpaceBreak() {
@@ -1920,8 +1929,12 @@
 
       const target = LEADERBOARD.getChaseTarget();
       const topScore = STATE.leaderboard.length ? STATE.leaderboard[0].score : 0;
-      if (STATE.score > topScore && topScore > 0) {
+      if (STATE.mode === "GAMEOVER" && STATE.lastRunId === 0) {
+        DOM.hudChaseText.textContent = "★ #1 CHAMPION";
+      } else if (STATE.score > topScore && topScore > 0) {
         DOM.hudChaseText.textContent = "#1 LEAD (+" + (STATE.score - topScore).toLocaleString() + ")";
+      } else if (STATE.score === topScore && topScore > 0) {
+        DOM.hudChaseText.textContent = "TIED #1!";
       } else {
         const diff = Math.max(0, target.score - STATE.score);
         DOM.hudChaseText.textContent = "BEAT " + target.name + ": " + diff.toLocaleString();
@@ -1980,7 +1993,14 @@
         DOM.voucherOffer.textContent = reward.offer;
         DOM.voucherCode.textContent = reward.code;
         DOM.voucherTier.textContent = reward.tier;
-        drawBarcode(reward.code);
+        DOM.voucherBox.classList.toggle("is-locked", !reward.unlocked);
+        DOM.barcodeCanvas.classList.toggle("hidden", !reward.unlocked);
+        if (reward.unlocked) {
+          drawBarcode(reward.code);
+          DOM.voucherNote.textContent = "Campaign promo • Max " + CONFIG.MAX_REWARD_CAP_PERCENT + "% OFF cap • 1 per order (Demo)";
+        } else {
+          DOM.voucherNote.textContent = "Score " + CONFIG.MIN_REWARD_SCORE.toLocaleString() + "+ pts to earn 10%–" + CONFIG.MAX_REWARD_CAP_PERCENT + "% OFF (Max cap)";
+        }
         DOM.shareFeedback.textContent = "";
         DOM.shareBtn.textContent = "COPY SCORE CARD";
 
@@ -2242,15 +2262,22 @@
 
   function copyScoreCard() {
     const reward = SCORING.getDynamicReward(STATE.score, STATE.maxCombo);
+    const rewardPart = reward.unlocked
+      ? "Reward unlocked: " + reward.code + " (" + reward.offer + ", max " + CONFIG.MAX_REWARD_CAP_PERCENT + "% cap)."
+      : "Score " + CONFIG.MIN_REWARD_SCORE.toLocaleString() + "+ pts to unlock up to " + CONFIG.MAX_REWARD_CAP_PERCENT + "% OFF!";
     const msg =
       STATE.playerName + " scored " + STATE.score.toLocaleString() +
       " (Max Combo x" + STATE.maxCombo + ") in SnowCrunch: Wrapper Break! " +
-      "Demo code: " + reward.code + " (" + reward.offer + "). Beat my score!";
+      rewardPart + " Beat my score!";
     copyWithFallback(msg).then(() => {
       DOM.shareBtn.textContent = "COPIED!";
-      DOM.shareFeedback.textContent = "COPIED! (" + reward.code + ")";
+      DOM.shareFeedback.textContent = reward.unlocked
+        ? "COPIED! (" + reward.code + ")"
+        : "COPIED! Score card copied.";
     }).catch(() => {
-      DOM.shareFeedback.textContent = "Code ready: " + reward.code + " (screenshot to share!)";
+      DOM.shareFeedback.textContent = reward.unlocked
+        ? "Code ready: " + reward.code + " (screenshot to share!)"
+        : "Screenshot your score card to share!";
     });
   }
 

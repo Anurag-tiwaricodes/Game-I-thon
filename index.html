@@ -40,7 +40,7 @@
         <div class="vip-bar-track" aria-hidden="true">
           <div id="hudVipFill" class="vip-bar-fill"></div>
         </div>
-        <span id="hudVipText" class="vip-text">VIP 10%: 1,200</span>
+        <span id="hudVipText" class="vip-text">10% AT 2,000</span>
       </div>
     </div>
 
@@ -198,17 +198,17 @@
           <ol id="goBoardList" class="board-list"></ol>
         </div>
 
-        <div class="voucher-box">
+        <div id="voucherBox" class="voucher-box">
           <div class="voucher-head">
-            <span class="voucher-brand">SNOWCRUNCH REWARD</span>
-            <strong id="voucherOffer" class="voucher-offer">10% OFF</strong>
+            <span class="voucher-brand">SNOWCRUNCH CAMPAIGN REWARD</span>
+            <strong id="voucherOffer" class="voucher-offer">LOCKED</strong>
           </div>
           <div class="voucher-code-line">
-            <code id="voucherCode" class="voucher-code">SNOW10-0000</code>
-            <span id="voucherTier" class="voucher-tier">Frosty Fan</span>
+            <code id="voucherCode" class="voucher-code">SCORE 2,000+</code>
+            <span id="voucherTier" class="voucher-tier">Unlock 10% OFF</span>
           </div>
-          <canvas id="barcodeCanvas" class="barcode-canvas" width="180" height="26" aria-label="Demo reward barcode"></canvas>
-          <p class="voucher-note">Made-up demo code • Not redeemable</p>
+          <canvas id="barcodeCanvas" class="barcode-canvas hidden" width="180" height="26" aria-label="Campaign reward barcode"></canvas>
+          <p id="voucherNote" class="voucher-note">Campaign promo • Max 30% OFF cap • 1 per order (Demo)</p>
         </div>
       </div>
 
