@@ -168,6 +168,12 @@ body {
   font-size: 13px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
+  animation: comboPop 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes comboPop {
+  from { box-shadow: 0 0 6px rgba(255, 209, 102, 0.25); }
+  to { box-shadow: 0 0 14px rgba(255, 209, 102, 0.65); }
 }
 
 .icon-btn {
@@ -183,6 +189,13 @@ body {
   place-items: center;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.icon-btn:focus-visible,
+.primary-btn:focus-visible,
+.secondary-btn:focus-visible {
+  outline: 2px solid var(--frost);
+  outline-offset: 2px;
 }
 
 .icon-btn:active {

@@ -16,14 +16,15 @@
     MAX_DT: 0.05,
     MAX_DPR: 2,
     GAMEOVER_GUARD_MS: 650,
-    BASE_DROP_SPEED: 225,
-    MAX_SPEED_MULT: 1.82,
+    BASE_DROP_SPEED: 152,
+    MAX_SPEED_MULT: 1.46,
     FEVER_COMBO: 5,
     MAX_MULT: 8,
     GOLD_TIME_BONUS: 2.0,
     COAL_TIME_PENALTY: 4.0,
     MISS_WINDOW_PENALTY_COMBO: true,
     SCENE_SECONDS: 15,
+    JINGLE_STEP_SEC: 0.12,
     POOLS: {
       PACKS: 20,
       HALVES: 24,
@@ -43,7 +44,25 @@
       { minScore: 1200, code: "SNOW10", offer: "10% OFF", tier: "Frosty Fan" },
       { minScore: 0, code: "CRUNCH5", offer: "5% OFF", tier: "Holiday Starter" }
     ],
-    JINGLE_HZ: [659.25, 659.25, 659.25, 0, 659.25, 659.25, 659.25, 0, 659.25, 783.99, 523.25, 587.33, 659.25, 0, 0, 0],
+    JINGLE_MELODY: [
+      659.25, 0, 659.25, 0, 659.25, 0, 0, 0,
+      659.25, 0, 659.25, 0, 659.25, 0, 0, 0,
+      659.25, 0, 783.99, 0, 523.25, 0, 587.33, 0,
+      659.25, 0, 0, 0, 0, 0, 0, 0,
+      698.46, 0, 698.46, 0, 698.46, 0, 698.46, 0,
+      698.46, 0, 659.25, 0, 659.25, 0, 659.25, 659.25,
+      659.25, 0, 587.33, 0, 587.33, 0, 659.25, 0,
+      587.33, 0, 0, 0, 783.99, 0, 0, 0,
+      659.25, 0, 659.25, 0, 659.25, 0, 0, 0,
+      659.25, 0, 659.25, 0, 659.25, 0, 0, 0,
+      659.25, 0, 783.99, 0, 523.25, 0, 587.33, 0,
+      659.25, 0, 0, 0, 0, 0, 0, 0,
+      698.46, 0, 698.46, 0, 698.46, 0, 698.46, 0,
+      698.46, 0, 659.25, 0, 659.25, 0, 659.25, 659.25,
+      783.99, 0, 783.99, 0, 698.46, 0, 587.33, 0,
+      523.25, 0, 0, 0, 0, 0, 0, 0
+    ],
+    BASS_CHORDS: [130.81, 130.81, 174.61, 196.0, 130.81, 130.81, 174.61, 196.0],
     COLORS: {
       frost: "#6eeeff",
       frostLight: "#e3feff",
@@ -190,6 +209,9 @@
     packW: 78,
     packH: 52,
     laneFlash: [0, 0, 0],
+    lanePress: [0, 0, 0],
+    hoverLane: -1,
+    heldLanes: [false, false, false],
     lastLaneTapAt: [0, 0, 0],
     lastFrameAt: 0,
     gameOverAt: 0,
@@ -396,8 +418,43 @@
       this.tone(1046.5, 0.24, "sine", 0.13, 0.14);
     },
 
-    playJingleNote(hz) {
-      if (hz > 0) this.tone(hz, 0.14, "sine", 0.038, 0);
+    sleighHat() {
+      if (!this.canPlay() || !this.noiseBuf) return;
+      try {
+        const now = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const hp = this.ctx.createBiquadFilter();
+        hp.type = "highpass";
+        hp.frequency.setValueAtTime(5200, now);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.016, now);
+        gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.045);
+        src.connect(hp);
+        hp.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start(now);
+      } catch (_) {
+        // Ignore audio error
+      }
+    },
+
+    playMusicStep(step, melHz, isFever) {
+      if (!this.canPlay()) return;
+      const bar = Math.floor(step / 16) % CONFIG.BASS_CHORDS.length;
+      const bassRoot = CONFIG.BASS_CHORDS[bar];
+
+      if (step % 4 === 0) {
+        const bassHz = (step % 8 === 0) ? bassRoot : bassRoot * 1.5;
+        this.tone(bassHz, 0.19, "triangle", 0.048, 0);
+      } else if (step % 4 === 2) {
+        this.sleighHat();
+      }
+
+      if (melHz > 0) {
+        this.tone(melHz, 0.17, "triangle", 0.056, 0);
+        this.tone(melHz * 2, 0.09, "sine", isFever ? 0.022 : 0.013, 0);
+      }
     },
 
     playGameOver() {
@@ -409,21 +466,57 @@
   };
 
   /* ======================== 4. INPUT ======================== */
+  function getLaneFromX(x) {
+    const cut1 = (STATE.laneX[0] + STATE.laneX[1]) * 0.5;
+    const cut2 = (STATE.laneX[1] + STATE.laneX[2]) * 0.5;
+    if (x < cut1) return 0;
+    if (x > cut2) return 2;
+    return 1;
+  }
+
+  function laneFromKeyCode(code) {
+    if (code === "KeyA" || code === "ArrowLeft" || code === "Digit1") return 0;
+    if (code === "KeyS" || code === "ArrowDown" || code === "Digit2") return 1;
+    if (code === "KeyD" || code === "ArrowRight" || code === "Digit3") return 2;
+    return -1;
+  }
+
+  function blurActiveHudControl() {
+    const el = document.activeElement;
+    if (el && el !== document.body && el !== DOM.playerNameInput && typeof el.blur === "function") {
+      el.blur();
+    }
+  }
+
   const INPUT = {
     init() {
+      canvas.addEventListener("pointermove", (e) => {
+        if (STATE.mode !== "PLAYING") {
+          STATE.hoverLane = -1;
+          canvas.style.cursor = "default";
+          return;
+        }
+        const insideBoard = e.clientX >= STATE.boardLeft - 14 &&
+          e.clientX <= STATE.boardRight + 14 &&
+          e.clientY >= STATE.laneTop - 8;
+        STATE.hoverLane = insideBoard ? getLaneFromX(e.clientX) : -1;
+        canvas.style.cursor = STATE.hoverLane >= 0 ? "pointer" : "default";
+      });
+
+      canvas.addEventListener("pointerleave", () => {
+        STATE.hoverLane = -1;
+        canvas.style.cursor = "default";
+      });
+
       canvas.addEventListener("pointerdown", (e) => {
         if (e.button !== undefined && e.button !== 0) return;
         e.preventDefault();
         AUDIO.unlock();
+        blurActiveHudControl();
         if (STATE.mode !== "PLAYING") return;
 
-        // Determine tapped lane from horizontal position
-        const x = e.clientX;
-        let lane = 1;
-        const cut1 = (STATE.laneX[0] + STATE.laneX[1]) * 0.5;
-        const cut2 = (STATE.laneX[1] + STATE.laneX[2]) * 0.5;
-        if (x < cut1) lane = 0;
-        else if (x > cut2) lane = 2;
+        const lane = getLaneFromX(e.clientX);
+        STATE.hoverLane = lane;
 
         const now = performance.now();
         if (now - STATE.lastLaneTapAt[lane] < 55) return;
@@ -443,6 +536,7 @@
 
       DOM.startBtn.addEventListener("click", (e) => {
         e.stopPropagation();
+        DOM.startBtn.blur();
         AUDIO.unlock();
         STATE.playerName = sanitizeTag(DOM.playerNameInput.value);
         DOM.playerNameInput.value = STATE.playerName;
@@ -453,27 +547,32 @@
       DOM.muteBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
       DOM.muteBtn.addEventListener("click", (e) => {
         e.stopPropagation();
+        DOM.muteBtn.blur();
         toggleMute();
       });
 
       DOM.pauseBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
       DOM.pauseBtn.addEventListener("click", (e) => {
         e.stopPropagation();
+        DOM.pauseBtn.blur();
         togglePause();
       });
 
       DOM.resumeBtn.addEventListener("click", (e) => {
         e.stopPropagation();
+        DOM.resumeBtn.blur();
         resumeRun();
       });
 
       DOM.pauseRestartBtn.addEventListener("click", (e) => {
         e.stopPropagation();
+        DOM.pauseRestartBtn.blur();
         startNewRun();
       });
 
       DOM.restartBtn.addEventListener("click", (e) => {
         e.stopPropagation();
+        DOM.restartBtn.blur();
         if (performance.now() - STATE.gameOverAt < CONFIG.GAMEOVER_GUARD_MS) return;
         startNewRun();
       });
@@ -493,8 +592,14 @@
           }
           return;
         }
-        if (e.repeat) return;
+
         const code = e.code;
+        const heldLane = laneFromKeyCode(code);
+        if (heldLane >= 0) {
+          STATE.heldLanes[heldLane] = true;
+        }
+
+        if (e.repeat) return;
 
         if (code === "KeyM") {
           e.preventDefault();
@@ -510,15 +615,12 @@
         }
 
         if (STATE.mode === "PLAYING") {
-          if (code === "KeyA" || code === "ArrowLeft" || code === "Digit1") {
+          if (heldLane >= 0) {
             e.preventDefault();
-            triggerLaneBreak(0);
-          } else if (code === "KeyS" || code === "ArrowDown" || code === "Digit2" || code === "Space") {
+            triggerLaneBreak(heldLane);
+          } else if (code === "Space") {
             e.preventDefault();
-            triggerLaneBreak(1);
-          } else if (code === "KeyD" || code === "ArrowRight" || code === "Digit3") {
-            e.preventDefault();
-            triggerLaneBreak(2);
+            triggerSpaceBreak();
           }
           return;
         }
@@ -536,12 +638,24 @@
         }
       });
 
+      window.addEventListener("keyup", (e) => {
+        const lane = laneFromKeyCode(e.code);
+        if (lane >= 0) STATE.heldLanes[lane] = false;
+      });
+
       document.addEventListener("visibilitychange", () => {
+        STATE.heldLanes[0] = false;
+        STATE.heldLanes[1] = false;
+        STATE.heldLanes[2] = false;
         if (document.hidden && STATE.mode === "PLAYING") pauseRun();
         else if (!document.hidden) STATE.lastFrameAt = performance.now();
       });
 
       window.addEventListener("blur", () => {
+        STATE.heldLanes[0] = false;
+        STATE.heldLanes[1] = false;
+        STATE.heldLanes[2] = false;
+        STATE.hoverLane = -1;
         if (STATE.mode === "PLAYING") pauseRun();
       });
 
@@ -566,9 +680,13 @@
   function getProgressSpeed() {
     const p = Math.min(1, STATE.elapsedRun / CONFIG.BLITZ_SECONDS);
     let mult = 1 + p * (CONFIG.MAX_SPEED_MULT - 1);
-    if (STATE.sceneIndex === 1) mult *= 1.12;
-    if (STATE.sceneIndex === 2) mult *= 1.2;
+    if (STATE.sceneIndex === 1) mult *= 1.05;
+    if (STATE.sceneIndex === 2) mult *= 1.1;
     return CONFIG.BASE_DROP_SPEED * (STATE.height / 760) * mult;
+  }
+
+  function getHitLimit() {
+    return STATE.zoneH * 0.74 + STATE.packH * 0.42;
   }
 
   function spawnParticle(x, y, vx, vy, size, life, color, shape) {
@@ -740,14 +858,57 @@
     }
   }
 
+  function triggerSpaceBreak() {
+    if (STATE.mode !== "PLAYING" || STATE.resumeGraceTimer > 0) return;
+
+    // 1. Honor Left/Down/Right held + Space combo first
+    if (STATE.heldLanes[0] && !STATE.heldLanes[2]) {
+      triggerLaneBreak(0);
+      return;
+    }
+    if (STATE.heldLanes[2] && !STATE.heldLanes[0]) {
+      triggerLaneBreak(2);
+      return;
+    }
+    if (STATE.heldLanes[1]) {
+      triggerLaneBreak(1);
+      return;
+    }
+
+    // 2. Smart auto-target: snap the closest non-coal wafer inside the break window
+    const packs = STATE.pools.packs;
+    const hitLimit = getHitLimit();
+    let bestLane = -1;
+    let bestDist = Infinity;
+    for (let i = 0; i < packs.length; i += 1) {
+      const p = packs[i];
+      if (!p.active || p.judged || p.type === "coal") continue;
+      const d = Math.abs(p.y - STATE.zoneY);
+      if (d <= hitLimit && d < bestDist) {
+        bestDist = d;
+        bestLane = p.lane;
+      }
+    }
+
+    if (bestLane >= 0) {
+      triggerLaneBreak(bestLane);
+      return;
+    }
+
+    // 3. Otherwise target hovered cursor lane (or center lane)
+    triggerLaneBreak(STATE.hoverLane >= 0 ? STATE.hoverLane : 1);
+  }
+
   function triggerLaneBreak(lane) {
     if (STATE.mode !== "PLAYING" || STATE.resumeGraceTimer > 0) return;
     STATE.laneFlash[lane] = 1;
+    STATE.lanePress[lane] = 1;
 
     const packs = STATE.pools.packs;
-    const hitLimit = STATE.zoneH * 0.65 + STATE.packH * 0.35;
+    const hitLimit = getHitLimit();
     let best = null;
     let bestDist = Infinity;
+    let waitingAbove = false;
 
     for (let i = 0; i < packs.length; i += 1) {
       const p = packs[i];
@@ -756,16 +917,18 @@
       if (d < bestDist && d <= hitLimit) {
         bestDist = d;
         best = p;
+      } else if (p.type !== "coal" && p.y < STATE.zoneY && p.y > STATE.laneTop) {
+        waitingAbove = true;
       }
     }
 
     const lx = STATE.laneX[lane];
     if (!best) {
-      STATE.combo = 0;
+      if (STATE.combo > 0) STATE.combo = 0;
       STATE.mascotMood = "oops";
-      STATE.mascotTimer = 0.55;
+      STATE.mascotTimer = 0.45;
       AUDIO.playWhiff();
-      spawnPopup(lx, STATE.zoneY - STATE.zoneH * 0.65, "EMPTY!", "#d8f4ff", 0.92);
+      spawnPopup(lx, STATE.zoneY - STATE.zoneH * 0.62, waitingAbove ? "WAIT..." : "EMPTY!", "#d8f4ff", 0.9);
       UI.syncHUD();
       return;
     }
@@ -791,7 +954,7 @@
 
     STATE.breaks += 1;
     const isGold = best.type === "gold";
-    const isPerfect = bestDist <= STATE.zoneH * 0.32;
+    const isPerfect = bestDist <= STATE.zoneH * 0.4;
     const skyMult = STATE.sceneIndex === 2 ? 1.5 : 1;
 
     if (isPerfect) {
@@ -799,6 +962,7 @@
       if (STATE.combo > STATE.maxCombo) STATE.maxCombo = STATE.combo;
     } else {
       STATE.combo = Math.max(1, STATE.combo);
+      if (STATE.combo > STATE.maxCombo) STATE.maxCombo = STATE.combo;
     }
 
     const mult = Math.min(STATE.combo, CONFIG.MAX_MULT);
@@ -814,15 +978,17 @@
     STATE.mascotMood = "happy";
     STATE.mascotTimer = 0.85;
     STATE.shakeTime = 0.11;
-    STATE.shakeMag = isGold ? 5 : 3;
+    STATE.shakeMag = isGold ? 5.5 : (isPerfect ? 3.5 : 2.2);
     AUDIO.playBreak(STATE.combo, isGold);
     spawnSplitHalves(best);
     emitCrumbs(lx, best.y, isGold ? "gold" : "wafer");
 
     const label = isGold
       ? "+" + pts + " & +2s!"
-      : (STATE.combo >= 2 ? "+" + pts + " x" + mult : "+" + pts + " SNAP!");
-    spawnPopup(lx, best.y - 28, label, isGold ? CONFIG.COLORS.gold : CONFIG.COLORS.frostLight, isGold ? 1.12 : 1.0);
+      : (isPerfect && STATE.combo >= 2
+        ? "PERFECT! +" + pts
+        : (isPerfect ? "PERFECT! +" + pts : "+" + pts + " SNAP!"));
+    spawnPopup(lx, best.y - 28, label, isGold ? CONFIG.COLORS.gold : CONFIG.COLORS.frostLight, isGold ? 1.14 : 1.02);
 
     // Mid-run "Beat #1!" celebration
     const topScore = STATE.leaderboard.length ? STATE.leaderboard[0].score : 0;
@@ -840,7 +1006,8 @@
     STATE.sleighProgress = (STATE.sleighProgress + dt * 0.08) % 1.25;
 
     for (let i = 0; i < 3; i += 1) {
-      if (STATE.laneFlash[i] > 0) STATE.laneFlash[i] = Math.max(0, STATE.laneFlash[i] - dt * 5.5);
+      if (STATE.laneFlash[i] > 0) STATE.laneFlash[i] = Math.max(0, STATE.laneFlash[i] - dt * 5.2);
+      if (STATE.lanePress[i] > 0) STATE.lanePress[i] = Math.max(0, STATE.lanePress[i] - dt * 7.5);
     }
     if (STATE.mascotTimer > 0) {
       STATE.mascotTimer = Math.max(0, STATE.mascotTimer - dt);
@@ -925,12 +1092,13 @@
       STATE.elapsedRun += dt;
       STATE.timeLeft = Math.max(0, STATE.timeLeft - dt);
 
-      // Web Audio background holiday jingle pulse
+      // Web Audio background holiday jingle + bass + sleigh bell loop
       STATE.jingleTimer -= dt;
       if (STATE.jingleTimer <= 0) {
-        STATE.jingleTimer = 0.28;
-        AUDIO.playJingleNote(CONFIG.JINGLE_HZ[STATE.jingleStep]);
-        STATE.jingleStep = (STATE.jingleStep + 1) % CONFIG.JINGLE_HZ.length;
+        const isFever = STATE.combo >= CONFIG.FEVER_COMBO;
+        STATE.jingleTimer = isFever ? CONFIG.JINGLE_STEP_SEC * 0.88 : CONFIG.JINGLE_STEP_SEC;
+        AUDIO.playMusicStep(STATE.jingleStep, CONFIG.JINGLE_MELODY[STATE.jingleStep], isFever);
+        STATE.jingleStep = (STATE.jingleStep + 1) % CONFIG.JINGLE_MELODY.length;
       }
 
       const nextScene = Math.min(2, Math.floor(STATE.elapsedRun / CONFIG.SCENE_SECONDS));
@@ -950,15 +1118,15 @@
       }
     }
 
-    const speed = isDemo ? CONFIG.BASE_DROP_SPEED * 0.85 : getProgressSpeed();
+    const speed = isDemo ? CONFIG.BASE_DROP_SPEED * 0.9 : getProgressSpeed();
     STATE.spawnTimer -= dt;
     if (STATE.spawnTimer <= 0) {
       spawnWave(isDemo);
       if (isDemo) {
-        STATE.spawnTimer = 0.9;
+        STATE.spawnTimer = 1.05;
       } else {
         const diff = Math.min(1, STATE.elapsedRun / CONFIG.BLITZ_SECONDS);
-        STATE.spawnTimer = Math.max(0.42, 0.78 - diff * 0.32);
+        STATE.spawnTimer = Math.max(0.56, 0.94 - diff * 0.34);
       }
     }
 
@@ -1269,13 +1437,14 @@
     }
     ctx.restore();
 
-    // 4. 3 Festive Sleigh-Chute Lanes
+    // 4. 3 Festive Sleigh-Chute Lanes & Tactile Touch Arcade Buttons
     const laneTop = STATE.laneTop;
     const laneBot = STATE.zoneY + STATE.zoneH * 0.5 + 16;
+    const isFever = STATE.combo >= CONFIG.FEVER_COMBO;
     ctx.save();
     ctx.fillStyle = "rgba(8, 22, 40, 0.72)";
-    ctx.strokeStyle = "rgba(110, 238, 255, 0.34)";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = isFever ? "rgba(255, 209, 102, 0.72)" : "rgba(110, 238, 255, 0.38)";
+    ctx.lineWidth = isFever ? 2.6 : 2;
     rrect(ctx, STATE.boardLeft - 8, laneTop, (STATE.boardRight - STATE.boardLeft) + 16, laneBot - laneTop, 18);
     ctx.fill();
     ctx.stroke();
@@ -1283,30 +1452,72 @@
     for (let l = 0; l < 3; l += 1) {
       const lx = STATE.laneX[l];
       const lw = STATE.laneW - 10;
-      ctx.fillStyle = STATE.laneFlash[l] > 0
-        ? "rgba(110, 238, 255, " + (0.1 + STATE.laneFlash[l] * 0.25).toFixed(2) + ")"
-        : "rgba(18, 42, 68, 0.55)";
+      const isHovered = STATE.mode === "PLAYING" && STATE.hoverLane === l;
+      const flash = STATE.laneFlash[l];
+      if (flash > 0) {
+        ctx.fillStyle = "rgba(110, 238, 255, " + (0.12 + flash * 0.28).toFixed(2) + ")";
+      } else if (isHovered) {
+        ctx.fillStyle = "rgba(62, 148, 202, 0.28)";
+      } else {
+        ctx.fillStyle = "rgba(18, 42, 68, 0.55)";
+      }
       rrect(ctx, lx - lw * 0.5, laneTop + 8, lw, laneBot - laneTop - 16, 12);
       ctx.fill();
+      if (isHovered) {
+        ctx.strokeStyle = "rgba(110, 238, 255, 0.45)";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
     }
 
-    // Glowing Break Zone across all 3 lanes
+    // Sweet-spot Target Ribbon behind tactile lane buttons
     const zTop = STATE.zoneY - STATE.zoneH * 0.5;
-    ctx.fillStyle = "rgba(110, 238, 255, 0.16)";
-    ctx.strokeStyle = STATE.combo >= CONFIG.FEVER_COMBO ? CONFIG.COLORS.gold : CONFIG.COLORS.frost;
-    ctx.lineWidth = 2.5;
+    ctx.fillStyle = isFever ? "rgba(255, 209, 102, 0.14)" : "rgba(110, 238, 255, 0.13)";
+    ctx.strokeStyle = isFever ? CONFIG.COLORS.gold : CONFIG.COLORS.frost;
+    ctx.lineWidth = 2.2;
     rrect(ctx, STATE.boardLeft - 2, zTop, (STATE.boardRight - STATE.boardLeft) + 4, STATE.zoneH, 12);
     ctx.fill();
     ctx.stroke();
 
-    // Key / Tap labels inside Break Zone
-    const keys = W < 520 ? ["TAP", "TAP", "TAP"] : ["A / 1", "S / SPACE", "D / 3"];
-    ctx.fillStyle = "rgba(227, 254, 255, 0.52)";
-    ctx.font = "800 11px ui-sans-serif, system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
+    // 3 Tactile Push-Buttons inside the Break Zone (cursor hover + press squish!)
+    const btnLabels = W < 520 ? ["TAP", "TAP", "TAP"] : ["A / ←", "S / SPACE", "D / →"];
+    const btnW = STATE.laneW - 14;
+    const btnH = Math.max(46, STATE.zoneH - 12);
     for (let l = 0; l < 3; l += 1) {
-      ctx.fillText(keys[l], STATE.laneX[l], STATE.zoneY + STATE.zoneH * 0.34);
+      const lx = STATE.laneX[l];
+      const press = Math.max(STATE.lanePress[l], STATE.heldLanes[l] ? 0.75 : 0);
+      const isHovered = STATE.mode === "PLAYING" && STATE.hoverLane === l;
+      const depY = press * 5;
+      const bx = lx - btnW * 0.5;
+      const by = STATE.zoneY - btnH * 0.5 + depY * 0.6;
+
+      // 3D base lip
+      ctx.fillStyle = isFever ? "#9c6d12" : "#0b5c78";
+      rrect(ctx, bx, by + 5 - depY * 0.5, btnW, btnH, 10);
+      ctx.fill();
+
+      // Tactile button face
+      if (press > 0.25) {
+        ctx.fillStyle = isFever ? "rgba(255, 209, 102, 0.42)" : "rgba(110, 238, 255, 0.36)";
+      } else if (isHovered) {
+        ctx.fillStyle = "rgba(44, 130, 168, 0.56)";
+      } else {
+        ctx.fillStyle = "rgba(17, 56, 86, 0.72)";
+      }
+      rrect(ctx, bx, by, btnW, btnH, 10);
+      ctx.fill();
+      ctx.strokeStyle = press > 0.25 || isHovered ? "#ffffff" : (isFever ? CONFIG.COLORS.gold : "rgba(110, 238, 255, 0.68)");
+      ctx.lineWidth = press > 0.25 || isHovered ? 2.2 : 1.5;
+      ctx.stroke();
+
+      // Inner snap target line + tactile label
+      ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
+      ctx.fillRect(bx + 10, by + 7, btnW - 20, 2);
+      ctx.fillStyle = press > 0.25 ? "#ffffff" : "rgba(227, 254, 255, 0.86)";
+      ctx.font = "800 " + (W < 520 ? "12px" : "11px") + " ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(btnLabels[l], lx, by + btnH * 0.64);
     }
     ctx.restore();
 
@@ -1315,17 +1526,27 @@
     rrect(ctx, STATE.boardLeft - 6, laneTop + 4, (STATE.boardRight - STATE.boardLeft) + 12, laneBot - laneTop - 8, 14);
     ctx.clip();
 
+    const hitLimit = getHitLimit();
     const packs = STATE.pools.packs;
     for (let i = 0; i < packs.length; i += 1) {
       const p = packs[i];
       if (!p.active) continue;
       const px = STATE.laneX[p.lane];
+      const inSnapWindow = STATE.mode === "PLAYING" && !p.judged && p.type !== "coal" && Math.abs(p.y - STATE.zoneY) <= hitLimit;
+      const pulseScale = inSnapWindow ? 1.06 + Math.sin(STATE.ambientTime * 22) * 0.025 : 1;
+
       ctx.save();
       ctx.translate(px, p.y);
+      if (pulseScale !== 1) ctx.scale(pulseScale, pulseScale);
 
       if (p.type === "coal") {
         const rw = p.w * 0.42;
         const rh = p.h * 0.45;
+        ctx.fillStyle = "rgba(255, 79, 100, " + (0.14 + Math.sin(STATE.ambientTime * 10) * 0.08).toFixed(2) + ")";
+        ctx.beginPath();
+        ctx.arc(0, 0, p.w * 0.52, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.fillStyle = CONFIG.COLORS.coalDark;
         ctx.strokeStyle = CONFIG.COLORS.ember;
         ctx.lineWidth = 2.4;
@@ -1349,6 +1570,12 @@
         ctx.textBaseline = "middle";
         ctx.fillText("COAL!", 0, -rh - 6.5);
       } else {
+        if (inSnapWindow) {
+          ctx.fillStyle = p.type === "gold" ? "rgba(255, 209, 102, 0.3)" : "rgba(110, 238, 255, 0.28)";
+          rrect(ctx, -p.w * 0.56, -p.h * 0.62, p.w * 1.12, p.h * 1.24, 12);
+          ctx.fill();
+        }
+
         drawWaferHalf(p.w * 0.49, p.h, -1, p.type);
         drawWaferHalf(p.w * 0.49, p.h, 1, p.type);
 
@@ -1359,6 +1586,15 @@
         ctx.fillRect(-1.2, -p.h * 0.45, 2.4, p.h * 0.9);
 
         if (p.type === "gold") {
+          const sparkAngle = STATE.ambientTime * 4;
+          ctx.fillStyle = "#fff5b8";
+          for (let sp = 0; sp < 2; sp += 1) {
+            const sx2 = Math.cos(sparkAngle + sp * Math.PI) * (p.w * 0.54);
+            const sy2 = Math.sin(sparkAngle + sp * Math.PI) * (p.h * 0.44);
+            ctx.beginPath();
+            ctx.arc(sx2, sy2, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
           ctx.fillStyle = CONFIG.COLORS.gold;
           rrect(ctx, -24, -p.h * 0.5 - 15, 48, 14, 5);
           ctx.fill();
@@ -1688,6 +1924,9 @@
     STATE.shakeTime = 0;
     STATE.jingleTimer = 0;
     STATE.jingleStep = 0;
+    STATE.hoverLane = -1;
+    STATE.lanePress = [0, 0, 0];
+    STATE.heldLanes = [false, false, false];
     STATE.lastFrameAt = performance.now();
 
     // Immediately drop 1 starter pack in center lane for instant 1-second clarity
