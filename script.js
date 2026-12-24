@@ -309,9 +309,11 @@
     timerPill: document.getElementById("timerPill"),
     hudComboBadge: document.getElementById("hudComboBadge"),
     muteBtn: document.getElementById("muteBtn"),
-    muteIcon: document.getElementById("muteIcon"),
+    muteSvgOn: document.getElementById("muteSvgOn"),
+    muteSvgOff: document.getElementById("muteSvgOff"),
     pauseBtn: document.getElementById("pauseBtn"),
-    pauseIcon: document.getElementById("pauseIcon"),
+    pauseSvgPause: document.getElementById("pauseSvgPause"),
+    pauseSvgPlay: document.getElementById("pauseSvgPlay"),
     titleCard: document.getElementById("titleCard"),
     playerNameInput: document.getElementById("playerNameInput"),
     titleBestScore: document.getElementById("titleBestScore"),
@@ -427,6 +429,7 @@
     sceneBannerTimer: 0,
     sceneBannerText: "",
     ambientTime: 0,
+    beltScroll: 0,
     sleighProgress: 0.2,
     jingleTimer: 0,
     jingleStep: 0,
@@ -1186,96 +1189,189 @@
 
   function buildBakeryBuffer(bctx, W, H) {
     const grad = bctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, "#1c1322");
-    grad.addColorStop(0.6, "#2c1924");
-    grad.addColorStop(1, "#1b1014");
+    grad.addColorStop(0, "#1c0b0c");
+    grad.addColorStop(0.45, "#2b1312");
+    grad.addColorStop(1, "#160908");
     bctx.fillStyle = grad;
     bctx.fillRect(0, 0, W, H);
 
-    bctx.fillStyle = "rgba(255, 195, 150, 0.035)";
-    for (let by = 20; by < H - 80; by += 26) {
+    // Warm confectionery oven/hearth radial glow behind the line
+    const glow = bctx.createRadialGradient(W * 0.5, H * 0.42, 40, W * 0.5, H * 0.42, Math.max(W, H) * 0.58);
+    glow.addColorStop(0, "rgba(245, 170, 82, 0.14)");
+    glow.addColorStop(1, "rgba(245, 170, 82, 0)");
+    bctx.fillStyle = glow;
+    bctx.fillRect(0, 0, W, H);
+
+    // Subtle warm brick masonry + mahogany wainscot trim
+    bctx.fillStyle = "rgba(255, 205, 155, 0.032)";
+    for (let by = 24; by < H - 96; by += 26) {
       const off = (by / 26) % 2 === 0 ? 0 : 28;
       for (let bx = -off; bx < W; bx += 56) bctx.fillRect(bx + 2, by, 50, 18);
     }
+    bctx.fillStyle = "rgba(24, 10, 8, 0.65)";
+    bctx.fillRect(0, H - 72, W, 72);
+    bctx.fillStyle = "rgba(245, 198, 93, 0.24)";
+    bctx.fillRect(0, H - 74, W, 3);
 
-    // Side-margin decorations (window, tree, gifts) shown only on wider screens (> 640px)
+    // Side-margin decorations (frosted window, candy-cane pillars, pine tree, wrapped gifts) on desktop (> 640px)
     if (W > 640) {
-      const wx = Math.max(22, STATE.boardLeft * 0.5 - 75);
-      const wy = Math.max(95, H * 0.19);
-      const ww = Math.min(150, STATE.boardLeft - 36);
-      const wh = 165;
-      if (ww > 64) {
+      const pipeY = Math.max(88, H * 0.13);
+      bctx.fillStyle = "#5c331c";
+      bctx.fillRect(0, pipeY, W, 8);
+      bctx.fillStyle = "rgba(245, 198, 93, 0.35)";
+      bctx.fillRect(0, pipeY + 1, W, 2);
+
+      // Peppermint candy-cane pillars flanking the conveyor chute
+      const railOffset = 22;
+      const pillars = [STATE.boardLeft - railOffset - 10, STATE.boardRight + railOffset];
+      for (let p = 0; p < pillars.length; p += 1) {
+        const px = pillars[p];
+        if (px > 12 && px + 10 < W - 12) {
+          bctx.fillStyle = "#fff4e2";
+          bctx.fillRect(px, pipeY + 8, 10, H - pipeY - 80);
+          bctx.fillStyle = "#b71d33";
+          for (let sy = pipeY + 16; sy < H - 84; sy += 24) {
+            bctx.fillRect(px, sy, 10, 11);
+          }
+          bctx.fillStyle = "#d99d30";
+          bctx.fillRect(px - 2, pipeY + 6, 14, 6);
+          bctx.fillRect(px - 2, H - 78, 14, 6);
+        }
+      }
+
+      const wx = Math.max(24, (STATE.boardLeft - 36) * 0.5 - 70);
+      const wy = Math.max(115, H * 0.21);
+      const ww = Math.min(144, STATE.boardLeft - 62);
+      const wh = 164;
+      if (ww > 68) {
         bctx.fillStyle = "#0b1e36";
         rrect(bctx, wx, wy, ww, wh, 16);
         bctx.fill();
-        bctx.fillStyle = "#d9f6ff";
+        bctx.fillStyle = "#fff1c7";
+        bctx.beginPath();
+        bctx.arc(wx + ww * 0.72, wy + 34, 11, 0, Math.PI * 2);
+        bctx.fill();
+        bctx.fillStyle = "#173c36";
+        bctx.beginPath();
+        bctx.moveTo(wx + ww * 0.34, wy + wh - 24);
+        bctx.lineTo(wx + ww * 0.2, wy + wh - 66);
+        bctx.lineTo(wx + ww * 0.48, wy + wh - 24);
+        bctx.fill();
+        bctx.fillStyle = "#dff6ff";
         bctx.fillRect(wx + 6, wy + wh - 24, ww - 12, 18);
         bctx.strokeStyle = "#8a5337";
         bctx.lineWidth = 5;
         rrect(bctx, wx, wy, ww, wh, 16);
         bctx.stroke();
+        bctx.lineWidth = 3;
+        bctx.beginPath();
+        bctx.moveTo(wx + ww * 0.5, wy + 4);
+        bctx.lineTo(wx + ww * 0.5, wy + wh - 4);
+        bctx.moveTo(wx + 4, wy + wh * 0.52);
+        bctx.lineTo(wx + ww - 4, wy + wh * 0.52);
+        bctx.stroke();
       }
-      const tx = STATE.boardRight + (W - STATE.boardRight) * 0.55;
-      if (W - STATE.boardRight > 90) {
-        drawTreeDecor(bctx, tx, H - 36, Math.min(1.2, (W - STATE.boardRight) / 150));
+      const tx = STATE.boardRight + (W - STATE.boardRight) * 0.56;
+      if (W - STATE.boardRight > 106) {
+        drawTreeDecor(bctx, tx, H - 36, Math.min(1.22, (W - STATE.boardRight) / 155));
       }
 
-      bctx.fillStyle = "#c7263d";
-      rrect(bctx, 18, H - 50, 34, 30, 4);
+      bctx.fillStyle = "#b71d33";
+      rrect(bctx, 20, H - 52, 36, 32, 4);
       bctx.fill();
       bctx.fillStyle = CONFIG.COLORS.gold;
-      bctx.fillRect(32, H - 50, 6, 30);
+      bctx.fillRect(35, H - 52, 6, 32);
 
-      bctx.fillStyle = "#1c89a8";
-      rrect(bctx, 48, H - 42, 26, 22, 4);
+      bctx.fillStyle = "#1b7895";
+      rrect(bctx, 50, H - 42, 26, 22, 4);
       bctx.fill();
-      bctx.fillStyle = "#ffffff";
-      bctx.fillRect(59, H - 42, 4, 22);
+      bctx.fillStyle = "#fff6e5";
+      bctx.fillRect(61, H - 42, 4, 22);
     }
   }
 
   function buildVillageBuffer(vctx, W, H) {
     const grad = vctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, "#0a1b34");
-    grad.addColorStop(0.6, "#16385c");
-    grad.addColorStop(1, "#204e75");
+    grad.addColorStop(0, "#091429");
+    grad.addColorStop(0.55, "#162d4e");
+    grad.addColorStop(1, "#22466e");
     vctx.fillStyle = grad;
     vctx.fillRect(0, 0, W, H);
 
-    const count = Math.max(4, Math.floor(W / 140));
+    // Distant twilight mountain silhouette
+    vctx.fillStyle = "rgba(18, 42, 74, 0.9)";
+    vctx.beginPath();
+    vctx.moveTo(0, H);
+    vctx.lineTo(0, H - 150);
+    for (let mx = 0; mx <= W + 120; mx += 110) {
+      const peakH = 148 + ((mx * 37) % 64);
+      vctx.lineTo(mx + 55, H - peakH);
+      vctx.lineTo(mx + 110, H - 122);
+    }
+    vctx.lineTo(W, H);
+    vctx.closePath();
+    vctx.fill();
+
+    // Cottages & evergreen trees along horizon
+    const count = Math.max(4, Math.floor(W / 138));
     const slot = W / count;
     for (let i = 0; i < count; i += 1) {
-      const cw = slot * 0.78;
-      const ch = 95 + (i % 2) * 32;
-      const cx = i * slot + slot * 0.11;
-      const cy = H - ch - 28;
-      vctx.fillStyle = i % 2 === 0 ? "#4c2725" : "#283d59";
+      const cw = slot * 0.68;
+      const ch = 84 + (i % 2) * 28;
+      const cx = i * slot + slot * 0.14;
+      const cy = H - ch - 30;
+      vctx.fillStyle = i % 2 === 0 ? "#4d2320" : "#293b56";
       vctx.fillRect(cx, cy, cw, ch);
-      vctx.fillStyle = "#e3f7ff";
+      vctx.fillStyle = "#e6f8ff";
       vctx.beginPath();
-      vctx.moveTo(cx - 6, cy + 2);
+      vctx.moveTo(cx - 7, cy + 3);
       vctx.lineTo(cx + cw * 0.5, cy - 28);
-      vctx.lineTo(cx + cw + 6, cy + 2);
+      vctx.lineTo(cx + cw + 7, cy + 3);
       vctx.closePath();
       vctx.fill();
       vctx.fillStyle = "#ffd975";
-      vctx.fillRect(cx + cw * 0.2, cy + 22, cw * 0.22, 22);
-      vctx.fillRect(cx + cw * 0.58, cy + 22, cw * 0.22, 22);
+      vctx.fillRect(cx + cw * 0.2, cy + 20, cw * 0.22, 20);
+      vctx.fillRect(cx + cw * 0.58, cy + 20, cw * 0.22, 20);
+
+      // Warm streetlamp beside cottage
+      const lx = cx - 8;
+      if (lx > 10) {
+        vctx.fillStyle = "#182433";
+        vctx.fillRect(lx, H - 68, 3, 38);
+        vctx.fillStyle = "rgba(255, 224, 130, 0.3)";
+        vctx.beginPath();
+        vctx.arc(lx + 1.5, H - 71, 11, 0, Math.PI * 2);
+        vctx.fill();
+        vctx.fillStyle = "#ffe388";
+        vctx.beginPath();
+        vctx.arc(lx + 1.5, H - 71, 3.5, 0, Math.PI * 2);
+        vctx.fill();
+      }
     }
-    vctx.fillStyle = "#d5f4ff";
-    vctx.fillRect(0, H - 30, W, 30);
+
+    // Gently drifted snow bank
+    vctx.fillStyle = "#d9f3ff";
+    vctx.beginPath();
+    vctx.moveTo(0, H);
+    vctx.lineTo(0, H - 32);
+    for (let sx = 0; sx <= W + 80; sx += 80) {
+      vctx.quadraticCurveTo(sx + 40, H - 42, sx + 80, H - 30);
+    }
+    vctx.lineTo(W, H);
+    vctx.closePath();
+    vctx.fill();
   }
 
   function buildSkyBuffer(sctx, W, H) {
     const grad = sctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, "#030a17");
-    grad.addColorStop(0.55, "#0a1b36");
-    grad.addColorStop(1, "#122f52");
+    grad.addColorStop(0, "#040814");
+    grad.addColorStop(0.55, "#0d1a38");
+    grad.addColorStop(1, "#162d54");
     sctx.fillStyle = grad;
     sctx.fillRect(0, 0, W, H);
 
-    for (let i = 0; i < 65; i += 1) {
-      sctx.fillStyle = i % 3 === 0 ? "#8ef4ff" : "#ffffff";
+    for (let i = 0; i < 72; i += 1) {
+      sctx.fillStyle = i % 4 === 0 ? "#ffe38f" : (i % 3 === 0 ? "#9ff4ff" : "#ffffff");
       const sx = ((i * 139 + 17) % 1000) * (W / 1000);
       const sy = ((i * 83 + 29) % 820) * (H / 1000);
       sctx.fillRect(sx, sy, (i % 2) + 1, (i % 2) + 1);
@@ -1283,14 +1379,31 @@
 
     const mx = W * 0.14;
     const my = Math.max(85, H * 0.16);
+    sctx.fillStyle = "rgba(255, 244, 194, 0.12)";
+    sctx.beginPath();
+    sctx.arc(mx, my, 38, 0, Math.PI * 2);
+    sctx.fill();
     sctx.fillStyle = "#fff4c2";
     sctx.beginPath();
-    sctx.arc(mx, my, 24, 0, Math.PI * 2);
+    sctx.arc(mx, my, 22, 0, Math.PI * 2);
     sctx.fill();
-    sctx.fillStyle = "#061124";
+    sctx.fillStyle = "#081228";
     sctx.beginPath();
-    sctx.arc(mx + 9, my - 4, 20, 0, Math.PI * 2);
+    sctx.arc(mx + 8, my - 4, 19, 0, Math.PI * 2);
     sctx.fill();
+
+    // Distant pine ridge along bottom horizon
+    sctx.fillStyle = "#0a1c2e";
+    sctx.fillRect(0, H - 24, W, 24);
+    for (let px = 8; px < W; px += 28) {
+      const ph = 18 + ((px * 13) % 18);
+      sctx.beginPath();
+      sctx.moveTo(px, H - 22 - ph);
+      sctx.lineTo(px + 14, H - 22);
+      sctx.lineTo(px - 14, H - 22);
+      sctx.closePath();
+      sctx.fill();
+    }
   }
 
   const RENDER = {
@@ -1341,23 +1454,28 @@
       const isGold = type === "gold";
       const xStart = side < 0 ? -w : 0;
 
-      ctx.fillStyle = isGold ? "#e8a532" : CONFIG.COLORS.crimson;
+      // Subtle foil crimp tab on the outer wrapper edge
+      const crimpX = side < 0 ? xStart - 3 : w;
+      ctx.fillStyle = isGold ? "#ffe48c" : "#d9a43c";
+      ctx.fillRect(crimpX, -h * 0.34, 3, h * 0.68);
+
+      ctx.fillStyle = isGold ? "#dda12a" : "#b81d34";
       rrect(ctx, xStart, -h * 0.5, w, h, 7);
       ctx.fill();
-      ctx.strokeStyle = CONFIG.COLORS.gold;
+      ctx.strokeStyle = isGold ? "#fff2b0" : CONFIG.COLORS.gold;
       ctx.lineWidth = 1.8;
       ctx.stroke();
 
       const innerPad = 5;
       const fingerW = Math.max(8, (w - innerPad * 3) * 0.5);
-      ctx.fillStyle = isGold ? "#ffd77a" : CONFIG.COLORS.chocoMid;
+      ctx.fillStyle = isGold ? "#ffe08c" : CONFIG.COLORS.chocoMid;
       for (let f = 0; f < 2; f += 1) {
         const fx = xStart + innerPad + f * (fingerW + innerPad);
         rrect(ctx, fx, -h * 0.5 + 5, fingerW, h - 10, 3);
         ctx.fill();
-        ctx.fillStyle = "rgba(255, 240, 220, 0.28)";
+        ctx.fillStyle = "rgba(255, 244, 224, 0.28)";
         ctx.fillRect(fx + 2, -h * 0.5 + 7, 3, h - 16);
-        ctx.fillStyle = isGold ? "#ffd77a" : CONFIG.COLORS.chocoMid;
+        ctx.fillStyle = isGold ? "#ffe08c" : CONFIG.COLORS.chocoMid;
       }
     },
 
@@ -1367,8 +1485,8 @@
       ctx.save();
       ctx.translate(mx + wob, my + hop);
       ctx.scale(ms, ms);
-      ctx.fillStyle = "#eefaff";
-      ctx.strokeStyle = STATE.mascotMood === "oops" ? CONFIG.COLORS.crimson : CONFIG.COLORS.frost;
+      ctx.fillStyle = "#fff8ec";
+      ctx.strokeStyle = STATE.mascotMood === "oops" ? CONFIG.COLORS.crimson : "#e0c49a";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(0, 8, 18, 0, Math.PI * 2);
@@ -1378,7 +1496,7 @@
       ctx.arc(0, -14, 13, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#2ccce8";
+      ctx.fillStyle = "#b71d33";
       rrect(ctx, -14, -5, 28, 6, 3);
       ctx.fill();
       ctx.fillStyle = "#d92b43";
@@ -1438,7 +1556,7 @@
         ctx.stroke();
         ctx.restore();
       }
-      if (!isMobile || STATE.mode !== "PLAYING") {
+      if (STATE.sceneIndex >= 1 && (!isMobile || STATE.mode !== "PLAYING")) {
         const sx = -60 + (STATE.sleighProgress / 1.25) * (W + 120);
         this.drawSleigh(sx, Math.max(76, H * 0.11), W < 500 ? 0.6 : 0.9);
       }
@@ -1456,17 +1574,31 @@
       }
       ctx.restore();
 
-      // 4. 3 Festive Sleigh-Chute Lanes & Glowing Bottom Hit-Zone Band
+      // 4. 3 Confectionery Conveyor Lanes & Brass-Trimmed Snap Gauge
       const laneTop = STATE.laneTop;
       const laneBot = STATE.zoneY + STATE.zoneH * 0.5 + 14;
+      const boardW = STATE.boardRight - STATE.boardLeft;
       const isFever = STATE.currentCombo >= CONFIG.FEVER_COMBO;
       ctx.save();
-      ctx.fillStyle = "rgba(8, 22, 40, 0.74)";
-      ctx.strokeStyle = isFever ? "rgba(255, 209, 102, 0.78)" : "rgba(110, 238, 255, 0.38)";
-      ctx.lineWidth = isFever ? 2.6 : 2;
-      rrect(ctx, STATE.boardLeft - 6, laneTop, (STATE.boardRight - STATE.boardLeft) + 12, laneBot - laneTop, 16);
+      ctx.fillStyle = "rgba(22, 10, 8, 0.88)";
+      ctx.strokeStyle = isFever ? "#ffd972" : "rgba(245, 198, 93, 0.62)";
+      ctx.lineWidth = isFever ? 2.8 : 2.2;
+      rrect(ctx, STATE.boardLeft - 6, laneTop, boardW + 12, laneBot - laneTop, 16);
       ctx.fill();
       ctx.stroke();
+
+      // Subtle festive fairy lights along the conveyor top lintel
+      const bulbColors = ["#e0344b", "#ffd166", "#67e6f7", "#6ce89d"];
+      for (let b = 0; b < 9; b += 1) {
+        const bx = STATE.boardLeft + 14 + (b / 8) * Math.max(40, boardW - 28);
+        const pulse = 0.5 + 0.5 * Math.sin(STATE.ambientTime * 4.5 + b * 0.9);
+        ctx.fillStyle = bulbColors[b % bulbColors.length];
+        ctx.globalAlpha = 0.45 + pulse * 0.45;
+        ctx.beginPath();
+        ctx.arc(bx, laneTop + 5, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
 
       for (let l = 0; l < 3; l += 1) {
         const lx = STATE.laneX[l];
@@ -1476,44 +1608,60 @@
         const missFlash = STATE.laneMissFlash[l];
 
         if (missFlash > 0) {
-          ctx.fillStyle = "rgba(224, 52, 75, " + (0.08 + missFlash * 0.16).toFixed(2) + ")";
+          ctx.fillStyle = "rgba(224, 52, 75, " + (0.1 + missFlash * 0.18).toFixed(2) + ")";
         } else if (flash > 0) {
-          ctx.fillStyle = "rgba(110, 238, 255, " + (0.12 + flash * 0.26).toFixed(2) + ")";
+          ctx.fillStyle = "rgba(103, 230, 247, " + (0.12 + flash * 0.24).toFixed(2) + ")";
         } else if (isHovered) {
-          ctx.fillStyle = "rgba(62, 148, 202, 0.26)";
+          ctx.fillStyle = "rgba(74, 34, 22, 0.72)";
         } else {
-          ctx.fillStyle = "rgba(18, 42, 68, 0.56)";
+          ctx.fillStyle = "rgba(38, 17, 11, 0.76)";
         }
-        rrect(ctx, lx - lw * 0.5, laneTop + 8, lw, laneBot - laneTop - 16, 12);
+        rrect(ctx, lx - lw * 0.5, laneTop + 10, lw, laneBot - laneTop - 18, 11);
         ctx.fill();
 
+        // Moving conveyor belt chevron ticks inside each lane
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 226, 176, 0.065)";
+        ctx.lineWidth = 1.6;
+        const cwHalf = lw * 0.26;
+        for (let cy = laneTop + 18 + (STATE.beltScroll % 36); cy < STATE.zoneY - STATE.zoneH * 0.5; cy += 36) {
+          ctx.beginPath();
+          ctx.moveTo(lx - cwHalf, cy);
+          ctx.lineTo(lx, cy + 7);
+          ctx.lineTo(lx + cwHalf, cy);
+          ctx.stroke();
+        }
+        ctx.restore();
+
         if (missFlash > 0) {
-          ctx.strokeStyle = "rgba(255, 102, 86, " + (0.4 + missFlash * 0.55).toFixed(2) + ")";
+          ctx.strokeStyle = "rgba(255, 102, 86, " + (0.45 + missFlash * 0.5).toFixed(2) + ")";
           ctx.lineWidth = 2;
+          rrect(ctx, lx - lw * 0.5, laneTop + 10, lw, laneBot - laneTop - 18, 11);
           ctx.stroke();
         } else if (isHovered) {
-          ctx.strokeStyle = "rgba(110, 238, 255, 0.45)";
+          ctx.strokeStyle = "rgba(245, 198, 93, 0.45)";
           ctx.lineWidth = 1.4;
+          rrect(ctx, lx - lw * 0.5, laneTop + 10, lw, laneBot - laneTop - 18, 11);
           ctx.stroke();
         }
       }
 
       // Glowing Target Hit-Zone Band & Center Snap Sightline
       const zTop = STATE.zoneY - STATE.zoneH * 0.5;
-      const bandGlow = 0.16 + Math.sin(STATE.ambientTime * 4) * 0.03;
+      const bandGlow = 0.14 + Math.sin(STATE.ambientTime * 4) * 0.03;
       ctx.fillStyle = isFever
-        ? "rgba(255, 209, 102, " + bandGlow.toFixed(2) + ")"
-        : "rgba(110, 238, 255, " + bandGlow.toFixed(2) + ")";
-      ctx.strokeStyle = isFever ? CONFIG.COLORS.gold : CONFIG.COLORS.frost;
-      ctx.lineWidth = 2.6;
-      rrect(ctx, STATE.boardLeft - 2, zTop, (STATE.boardRight - STATE.boardLeft) + 4, STATE.zoneH, 12);
+        ? "rgba(245, 198, 93, " + bandGlow.toFixed(2) + ")"
+        : "rgba(103, 230, 247, " + bandGlow.toFixed(2) + ")";
+      ctx.strokeStyle = isFever ? "#ffd972" : "#f5c65d";
+      ctx.lineWidth = 2.4;
+      rrect(ctx, STATE.boardLeft - 2, zTop, boardW + 4, STATE.zoneH, 12);
       ctx.fill();
       ctx.stroke();
 
-      // Bright horizontal center snap line across all 3 lanes for instant 3-second clarity
+      // Bright horizontal center snap wire across all 3 lanes for instant 3-second clarity
       ctx.save();
-      ctx.strokeStyle = "rgba(227, 254, 255, 0.45)";
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = isFever ? "rgba(255, 224, 130, 0.62)" : "rgba(196, 251, 255, 0.46)";
+      ctx.lineWidth = 1.6;
       ctx.setLineDash([7, 5]);
       ctx.beginPath();
       ctx.moveTo(STATE.boardLeft + 6, STATE.zoneY);
@@ -1521,17 +1669,20 @@
       ctx.stroke();
       ctx.restore();
 
-      // Small top rim pill marking "SNAP ZONE"
-      ctx.fillStyle = isFever ? CONFIG.COLORS.gold : CONFIG.COLORS.frost;
-      rrect(ctx, STATE.width * 0.5 - 38, zTop - 8, 76, 15, 7);
+      // Small embossed brass plaque marking "SNAP ZONE"
+      ctx.fillStyle = isFever ? "#f5c65d" : "#c21d36";
+      ctx.strokeStyle = "#fff1c7";
+      ctx.lineWidth = 1.3;
+      rrect(ctx, STATE.width * 0.5 - 42, zTop - 8, 84, 16, 8);
       ctx.fill();
-      ctx.fillStyle = "#061829";
-      ctx.font = "900 9px ui-sans-serif, system-ui, sans-serif";
+      ctx.stroke();
+      ctx.fillStyle = isFever ? "#240e04" : "#fff8ec";
+      ctx.font = "900 8.5px ui-sans-serif, system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(isFever ? "FEVER ZONE" : "SNAP ZONE", STATE.width * 0.5, zTop - 0.5);
+      ctx.fillText(isFever ? "FEVER x1.5" : "SNAP ZONE", STATE.width * 0.5, zTop);
 
-      // 3 Tactile Touch/Arcade Pads inside Hit-Zone (hide keyboard hints on mobile <= 640px)
+      // 3 Tactile Confectionery Touch/Arcade Bumpers (hide keyboard hints on mobile <= 640px)
       const desktopLabels = ["A / ←", "S / SPACE", "D / →"];
       const btnW = STATE.laneW - (isMobile ? 10 : 14);
       const btnH = Math.max(52, STATE.zoneH - 14);
@@ -1544,46 +1695,46 @@
         const bx = lx - btnW * 0.5;
         const by = STATE.zoneY - btnH * 0.5 + depY * 0.6;
 
-        ctx.fillStyle = missFlash > 0.25 ? "#8b2334" : (isFever ? "#9c6d12" : "#0b5c78");
+        ctx.fillStyle = missFlash > 0.25 ? "#691220" : (isFever ? "#8f5f0b" : "#120705");
         rrect(ctx, bx, by + 5 - depY * 0.5, btnW, btnH, 11);
         ctx.fill();
 
         if (missFlash > 0.25) {
-          ctx.fillStyle = "rgba(224, 52, 75, 0.36)";
+          ctx.fillStyle = "rgba(194, 29, 54, 0.52)";
         } else if (press > 0.25) {
-          ctx.fillStyle = isFever ? "rgba(255, 209, 102, 0.44)" : "rgba(110, 238, 255, 0.38)";
+          ctx.fillStyle = isFever ? "rgba(245, 198, 93, 0.44)" : "rgba(103, 230, 247, 0.34)";
         } else if (isHovered) {
-          ctx.fillStyle = "rgba(44, 130, 168, 0.56)";
+          ctx.fillStyle = "rgba(88, 41, 26, 0.85)";
         } else {
-          ctx.fillStyle = "rgba(17, 56, 86, 0.74)";
+          ctx.fillStyle = "rgba(48, 22, 14, 0.86)";
         }
         rrect(ctx, bx, by, btnW, btnH, 11);
         ctx.fill();
         ctx.strokeStyle = missFlash > 0.25
           ? "#ff7a89"
-          : (press > 0.25 || isHovered ? "#ffffff" : (isFever ? CONFIG.COLORS.gold : "rgba(110, 238, 255, 0.72)"));
+          : (press > 0.25 || isHovered ? "#fff4dc" : (isFever ? "#ffd972" : "rgba(245, 198, 93, 0.62)"));
         ctx.lineWidth = press > 0.25 || isHovered || missFlash > 0.25 ? 2.2 : 1.5;
         ctx.stroke();
 
-        ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
-        ctx.fillRect(bx + 10, by + 7, btnW - 20, 2);
+        ctx.fillStyle = "rgba(255, 244, 222, 0.2)";
+        ctx.fillRect(bx + 10, by + 6, btnW - 20, 2);
 
         if (isMobile) {
-          // Clean thumb-friendly frost snap dot & tap label (no desktop keyboard hints)
-          ctx.fillStyle = press > 0.25 ? "#ffffff" : "rgba(227, 254, 255, 0.78)";
+          ctx.fillStyle = press > 0.25 ? "#ffffff" : "#f5c65d";
           ctx.beginPath();
           ctx.arc(lx, by + btnH * 0.42, 4.5, 0, Math.PI * 2);
           ctx.fill();
+          ctx.fillStyle = press > 0.25 ? "#ffffff" : "#fff6e5";
           ctx.font = "900 11px ui-sans-serif, system-ui, sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillText("TAP", lx, by + btnH * 0.72);
         } else {
-          ctx.fillStyle = press > 0.25 ? "#ffffff" : "rgba(227, 254, 255, 0.88)";
-          ctx.font = "800 11px ui-sans-serif, system-ui, sans-serif";
+          ctx.fillStyle = press > 0.25 ? "#ffffff" : "rgba(255, 246, 229, 0.88)";
+          ctx.font = "800 10.5px ui-sans-serif, system-ui, sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(desktopLabels[l], lx, by + btnH * 0.64);
+          ctx.fillText(desktopLabels[l], lx, by + btnH * 0.65);
         }
       }
       ctx.restore();
@@ -1731,10 +1882,10 @@
       // 8b. Resume Grace Countdown Banner
       if (STATE.mode === "PLAYING" && STATE.resumeGraceTimer > 0) {
         ctx.save();
-        ctx.fillStyle = "rgba(8, 22, 40, 0.88)";
-        ctx.strokeStyle = CONFIG.COLORS.frost;
+        ctx.fillStyle = "rgba(30, 13, 9, 0.94)";
+        ctx.strokeStyle = CONFIG.COLORS.gold;
         ctx.lineWidth = 2;
-        rrect(ctx, W * 0.5 - 92, H * 0.45 - 24, 184, 48, 14);
+        rrect(ctx, W * 0.5 - 92, H * 0.45 - 24, 184, 48, 12);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = CONFIG.COLORS.gold;
@@ -1751,10 +1902,10 @@
         ctx.globalAlpha = Math.min(1, STATE.sceneBannerTimer * 1.4);
         const bw = Math.min(W - 24, 320);
         const by = Math.max(78, laneTop + 34);
-        ctx.fillStyle = "rgba(8, 22, 40, 0.92)";
+        ctx.fillStyle = "rgba(30, 13, 9, 0.94)";
         ctx.strokeStyle = CONFIG.COLORS.gold;
         ctx.lineWidth = 2;
-        rrect(ctx, W * 0.5 - bw * 0.5, by - 18, bw, 36, 12);
+        rrect(ctx, W * 0.5 - bw * 0.5, by - 18, bw, 36, 10);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = CONFIG.COLORS.gold;
@@ -1947,14 +2098,16 @@
       const mult = Math.min(STATE.currentCombo, CONFIG.MAX_MULT);
       DOM.hudComboBadge.classList.toggle("hidden", STATE.currentCombo < 2);
       DOM.hudComboBadge.textContent = STATE.currentCombo >= CONFIG.FEVER_COMBO
-        ? "x" + mult + " 🔥"
+        ? "x" + mult + " FEVER!"
         : "x" + mult;
 
       DOM.muteBtn.classList.toggle("muted", STATE.muted);
-      DOM.muteIcon.textContent = STATE.muted ? "🔇" : "🔊";
+      DOM.muteSvgOn.classList.toggle("hidden", STATE.muted);
+      DOM.muteSvgOff.classList.toggle("hidden", !STATE.muted);
       const showPause = STATE.mode === "PLAYING" || STATE.mode === "PAUSED";
       DOM.pauseBtn.classList.toggle("hidden", !showPause);
-      DOM.pauseIcon.textContent = STATE.mode === "PAUSED" ? "▶" : "⏸";
+      DOM.pauseSvgPause.classList.toggle("hidden", STATE.mode === "PAUSED");
+      DOM.pauseSvgPlay.classList.toggle("hidden", STATE.mode !== "PAUSED");
     },
 
     syncScreens() {
@@ -2132,6 +2285,7 @@
     }
 
     const speed = isDemo ? CONFIG.BASE_DROP_SPEED * 0.9 : SPAWNER.getDropSpeed();
+    STATE.beltScroll = (STATE.beltScroll + speed * dt * 0.35) % 36;
     STATE.spawnTimer -= dt;
     if (STATE.spawnTimer <= 0) {
       SPAWNER.spawnWave(isDemo);
