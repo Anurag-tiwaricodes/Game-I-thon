@@ -765,7 +765,7 @@
       STATE.mascotMood = "oops";
       STATE.mascotTimer = 0.55;
       AUDIO.playWhiff();
-      spawnPopup(lx, STATE.zoneY - STATE.zoneH * 0.65, "EMPTY!", "#9bc4db", 0.9);
+      spawnPopup(lx, STATE.zoneY - STATE.zoneH * 0.65, "EMPTY!", "#d8f4ff", 0.92);
       UI.syncHUD();
       return;
     }
@@ -1312,8 +1312,7 @@
 
     // 5 & 6. Falling Wafer Packs, Coal Bricks & Split Halves clipped strictly inside chute board
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(STATE.boardLeft - 24, laneTop, (STATE.boardRight - STATE.boardLeft) + 48, H - laneTop);
+    rrect(ctx, STATE.boardLeft - 6, laneTop + 4, (STATE.boardRight - STATE.boardLeft) + 12, laneBot - laneTop - 8, 14);
     ctx.clip();
 
     const packs = STATE.pools.packs;
