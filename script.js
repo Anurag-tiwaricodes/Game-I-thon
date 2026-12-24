@@ -50,27 +50,44 @@
     HIT_ZONE_SLACK: 0.78,
     MISS_RESET_COMBO: true,
 
-    // Music (128-step Web Audio Jingle Bells loop)
-    JINGLE_STEP_SEC: 0.12,
-    JINGLE_MELODY: [
-      659.25, 0, 659.25, 0, 659.25, 0, 0, 0,
-      659.25, 0, 659.25, 0, 659.25, 0, 0, 0,
-      659.25, 0, 783.99, 0, 523.25, 0, 587.33, 0,
-      659.25, 0, 0, 0, 0, 0, 0, 0,
-      698.46, 0, 698.46, 0, 698.46, 0, 698.46, 0,
-      698.46, 0, 659.25, 0, 659.25, 0, 659.25, 659.25,
-      659.25, 0, 587.33, 0, 587.33, 0, 659.25, 0,
-      587.33, 0, 0, 0, 783.99, 0, 0, 0,
-      659.25, 0, 659.25, 0, 659.25, 0, 0, 0,
-      659.25, 0, 659.25, 0, 659.25, 0, 0, 0,
-      659.25, 0, 783.99, 0, 523.25, 0, 587.33, 0,
-      659.25, 0, 0, 0, 0, 0, 0, 0,
-      698.46, 0, 698.46, 0, 698.46, 0, 698.46, 0,
-      698.46, 0, 659.25, 0, 659.25, 0, 659.25, 659.25,
-      783.99, 0, 783.99, 0, 698.46, 0, 587.33, 0,
-      523.25, 0, 0, 0, 0, 0, 0, 0
-    ],
-    BASS_CHORDS: [130.81, 130.81, 174.61, 196.0, 130.81, 130.81, 174.61, 196.0],
+    // Dynamic Festive Web Audio & Crunch SFX
+    AUDIO: {
+      SNAP_PENTATONIC_HZ: [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98],
+      SNAP_NOISE_HP_HZ: 2800,
+      SNAP_NOISE_DUR: 0.065,
+      SLEIGH_HP_HZ: 5400,
+      STAGE_STEP_SEC: [0.135, 0.115, 0.098], // Bakery -> Village Rush -> Aurora Fever
+      FEVER_TEMPO_SCALE: 0.9,
+      BGM_MELODY_VOL: 0.052,
+      BGM_BASS_VOL: 0.046,
+      BGM_SLEIGH_VOL: 0.017,
+      JINGLE_MELODY: [
+        659.25, 0, 659.25, 0, 659.25, 0, 0, 0,
+        659.25, 0, 659.25, 0, 659.25, 0, 0, 0,
+        659.25, 0, 783.99, 0, 523.25, 0, 587.33, 0,
+        659.25, 0, 0, 0, 0, 0, 0, 0,
+        698.46, 0, 698.46, 0, 698.46, 0, 698.46, 0,
+        698.46, 0, 659.25, 0, 659.25, 0, 659.25, 659.25,
+        659.25, 0, 587.33, 0, 587.33, 0, 659.25, 0,
+        587.33, 0, 0, 0, 783.99, 0, 0, 0,
+        659.25, 0, 659.25, 0, 659.25, 0, 0, 0,
+        659.25, 0, 659.25, 0, 659.25, 0, 0, 0,
+        659.25, 0, 783.99, 0, 523.25, 0, 587.33, 0,
+        659.25, 0, 0, 0, 0, 0, 0, 0,
+        698.46, 0, 698.46, 0, 698.46, 0, 698.46, 0,
+        698.46, 0, 659.25, 0, 659.25, 0, 659.25, 659.25,
+        783.99, 0, 783.99, 0, 698.46, 0, 587.33, 0,
+        523.25, 0, 0, 0, 0, 0, 0, 0
+      ],
+      BASS_CHORDS: [130.81, 130.81, 174.61, 196.0, 130.81, 130.81, 174.61, 196.0]
+    },
+
+    // Game-Feel Screen Shake & Record Confetti
+    JUICE: {
+      COAL_SHAKE_SEC: 0.12,
+      COAL_SHAKE_PX: 3.5,
+      RECORD_CONFETTI_COUNT: 42
+    },
 
     POOLS: {
       PACKS: 20,
@@ -113,8 +130,8 @@
   /* ======================== 2. AUDIO ======================== */
   const AUDIO = {
     ctx: null,
+    masterGain: null,
     noiseBuf: null,
-    notes: [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51],
 
     unlock() {
       try {
@@ -122,6 +139,10 @@
           const AC = window.AudioContext || window.webkitAudioContext;
           if (!AC) return;
           this.ctx = new AC();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.setValueAtTime(STATE.muted ? 0 : 1, this.ctx.currentTime);
+          this.masterGain.connect(this.ctx.destination);
+
           const len = Math.floor(this.ctx.sampleRate * 0.14);
           const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
           const ch = buf.getChannelData(0);
@@ -133,13 +154,30 @@
         if (this.ctx.state === "suspended") {
           this.ctx.resume().catch(() => {});
         }
+        // iOS/Android Safari silent 1-sample warm-up inside user gesture
+        if (this.ctx.state === "running") {
+          const warm = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+          const src = this.ctx.createBufferSource();
+          src.buffer = warm;
+          src.connect(this.masterGain);
+          src.start(0);
+        }
       } catch (_) {
         // Silent fallback if Web Audio blocked
       }
     },
 
+    setMuted(muted) {
+      if (!this.ctx || !this.masterGain) return;
+      try {
+        this.masterGain.gain.setTargetAtTime(muted ? 0 : 1, this.ctx.currentTime, 0.015);
+      } catch (_) {
+        // Ignore gain update failure
+      }
+    },
+
     canPlay() {
-      return !STATE.muted && this.ctx && this.ctx.state === "running";
+      return !STATE.muted && this.ctx && this.masterGain && this.ctx.state === "running";
     },
 
     tone(freq, dur, type, vol, delay, endFreq) {
@@ -155,7 +193,7 @@
         gain.gain.linearRampToValueAtTime(vol, now + 0.008);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.masterGain);
         osc.start(now);
         osc.stop(now + dur + 0.02);
       } catch (_) {
@@ -163,23 +201,24 @@
       }
     },
 
-    crunch(freq, vol) {
+    noiseBurst(filterType, freq, q, dur, vol) {
       if (!this.canPlay() || !this.noiseBuf) return;
       try {
         const now = this.ctx.currentTime;
         const src = this.ctx.createBufferSource();
         src.buffer = this.noiseBuf;
         const filter = this.ctx.createBiquadFilter();
-        filter.type = "bandpass";
+        filter.type = filterType;
         filter.frequency.setValueAtTime(freq, now);
-        filter.Q.setValueAtTime(1.5, now);
+        filter.Q.setValueAtTime(q, now);
         const gain = this.ctx.createGain();
         gain.gain.setValueAtTime(vol, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
         src.connect(filter);
         filter.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.masterGain);
         src.start(now);
+        src.stop(now + dur + 0.01);
       } catch (_) {
         // Ignore audio error
       }
@@ -187,17 +226,19 @@
 
     playBreak(combo, isGold) {
       this.unlock();
-      const note = this.notes[Math.min(Math.max(combo - 1, 0), this.notes.length - 1)];
-      this.crunch(2250, 0.2);
-      this.tone(note, 0.17, "triangle", 0.15, 0);
-      this.tone(note * 1.5, 0.14, "sine", 0.08, 0.03);
-      if (isGold) this.tone(note * 2, 0.22, "sine", 0.11, 0.06);
+      const scale = CONFIG.AUDIO.SNAP_PENTATONIC_HZ;
+      const note = scale[Math.min(Math.max(combo - 1, 0), scale.length - 1)];
+      // Short high-passed white noise wafer snap + ascending pentatonic bell chime
+      this.noiseBurst("highpass", CONFIG.AUDIO.SNAP_NOISE_HP_HZ, 0.9, CONFIG.AUDIO.SNAP_NOISE_DUR, 0.22);
+      this.tone(note, 0.16, "triangle", 0.14, 0);
+      this.tone(note * 1.5, 0.13, "sine", 0.075, 0.025);
+      if (isGold) this.tone(note * 2, 0.22, "sine", 0.11, 0.055);
     },
 
     playCoal() {
       this.unlock();
       this.tone(165, 0.24, "sawtooth", 0.12, 0, 62);
-      this.crunch(620, 0.15);
+      this.noiseBurst("bandpass", 620, 1.5, 0.11, 0.15);
     },
 
     playWhiff() {
@@ -208,55 +249,49 @@
 
     playRecordFanfare() {
       this.unlock();
-      this.tone(659.25, 0.12, "triangle", 0.11, 0);
-      this.tone(783.99, 0.12, "triangle", 0.11, 0.07);
-      this.tone(1046.5, 0.24, "sine", 0.13, 0.14);
+      this.tone(523.25, 0.1, "triangle", 0.1, 0);
+      this.tone(659.25, 0.11, "triangle", 0.11, 0.06);
+      this.tone(783.99, 0.12, "triangle", 0.11, 0.12);
+      this.tone(1046.5, 0.26, "sine", 0.14, 0.18);
     },
 
-    sleighHat() {
-      if (!this.canPlay() || !this.noiseBuf) return;
-      try {
-        const now = this.ctx.currentTime;
-        const src = this.ctx.createBufferSource();
-        src.buffer = this.noiseBuf;
-        const hp = this.ctx.createBiquadFilter();
-        hp.type = "highpass";
-        hp.frequency.setValueAtTime(5200, now);
-        const gain = this.ctx.createGain();
-        gain.gain.setValueAtTime(0.016, now);
-        gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.045);
-        src.connect(hp);
-        hp.connect(gain);
-        gain.connect(this.ctx.destination);
-        src.start(now);
-      } catch (_) {
-        // Ignore audio error
-      }
+    sleighHat(vol) {
+      this.noiseBurst("highpass", CONFIG.AUDIO.SLEIGH_HP_HZ, 0.7, 0.045, vol || CONFIG.AUDIO.BGM_SLEIGH_VOL);
     },
 
-    playMusicStep(step, melHz, isFever) {
+    playMusicStep(step, sceneIndex, isFever) {
       if (!this.canPlay()) return;
-      const bar = Math.floor(step / 16) % CONFIG.BASS_CHORDS.length;
-      const bassRoot = CONFIG.BASS_CHORDS[bar];
+      const melHz = CONFIG.AUDIO.JINGLE_MELODY[step];
+      const bar = Math.floor(step / 16) % CONFIG.AUDIO.BASS_CHORDS.length;
+      const bassRoot = CONFIG.AUDIO.BASS_CHORDS[bar];
 
+      // Warm triangle bass pulse
       if (step % 4 === 0) {
         const bassHz = step % 8 === 0 ? bassRoot : bassRoot * 1.5;
-        this.tone(bassHz, 0.19, "triangle", 0.048, 0);
-      } else if (step % 4 === 2) {
-        this.sleighHat();
+        this.tone(bassHz, 0.18, "triangle", CONFIG.AUDIO.BGM_BASS_VOL, 0);
       }
 
+      // Dynamic sleigh-bell ticks scale up from Village Rush (scene 1) -> Aurora Fever (scene 2)
+      const hasSleigh = sceneIndex >= 1 || isFever;
+      if (hasSleigh && (step % 4 === 2 || (sceneIndex >= 2 && step % 2 === 1))) {
+        this.sleighHat(sceneIndex >= 2 ? CONFIG.AUDIO.BGM_SLEIGH_VOL * 1.15 : CONFIG.AUDIO.BGM_SLEIGH_VOL);
+      }
+
+      // Festive Jingle Bells bell + chiptune lead
       if (melHz > 0) {
-        this.tone(melHz, 0.17, "triangle", 0.056, 0);
-        this.tone(melHz * 2, 0.09, "sine", isFever ? 0.022 : 0.013, 0);
+        const leadVol = CONFIG.AUDIO.BGM_MELODY_VOL * (sceneIndex >= 2 ? 1.12 : 1);
+        this.tone(melHz, 0.16, "triangle", leadVol, 0);
+        const bellVol = sceneIndex >= 2 || isFever ? 0.022 : (sceneIndex === 1 ? 0.015 : 0.009);
+        this.tone(melHz * 2, 0.09, "sine", bellVol, 0);
       }
     },
 
     playGameOver() {
       this.unlock();
-      this.tone(523.25, 0.16, "triangle", 0.1, 0);
-      this.tone(659.25, 0.16, "triangle", 0.1, 0.1);
-      this.tone(783.99, 0.28, "sine", 0.12, 0.2);
+      this.tone(523.25, 0.16, "triangle", 0.11, 0);
+      this.tone(659.25, 0.16, "triangle", 0.11, 0.09);
+      this.tone(783.99, 0.18, "triangle", 0.11, 0.18);
+      this.tone(1046.5, 0.3, "sine", 0.13, 0.27);
     }
   };
 
@@ -869,6 +904,14 @@
     }
   };
 
+  function triggerHaptic(pattern) {
+    try {
+      if (typeof navigator !== "undefined") navigator.vibrate?.(pattern);
+    } catch (_) {
+      // Ignore if vibration unsupported or blocked
+    }
+  }
+
   /* ======================== 6. COMBO & SCORING ======================== */
   const SCORING = {
     getHitLimit() {
@@ -995,8 +1038,8 @@
         STATE.hurtFlash = 1;
         STATE.mascotMood = "oops";
         STATE.mascotTimer = 1.0;
-        STATE.shakeTime = 0.24;
-        STATE.shakeMag = 9;
+        RENDER.triggerShake(CONFIG.JUICE.COAL_SHAKE_SEC, CONFIG.JUICE.COAL_SHAKE_PX);
+        triggerHaptic([35, 25, 35]);
         AUDIO.playCoal();
         SPAWNER.emitCrumbs(lx, best.y, "coal");
         SPAWNER.spawnPopup(lx, best.y - 26, "-4.0s COAL!", CONFIG.COLORS.crimson, 1.08);
@@ -1034,8 +1077,8 @@
 
       STATE.mascotMood = "happy";
       STATE.mascotTimer = 0.85;
-      STATE.shakeTime = 0.11;
-      STATE.shakeMag = isGold ? 5.5 : (isPerfect ? 3.5 : 2.2);
+      RENDER.triggerShake(0.09, isGold ? 4 : (isPerfect ? 3 : 2));
+      triggerHaptic(isGold ? 20 : 12);
       AUDIO.playBreak(STATE.currentCombo, isGold);
       SPAWNER.spawnSplitHalves(best);
       SPAWNER.emitCrumbs(lx, best.y, isGold ? "gold" : "wafer");
@@ -1055,6 +1098,7 @@
       if (!STATE.passedTopThisRun && STATE.score > topScore && topScore > 0) {
         STATE.passedTopThisRun = true;
         AUDIO.playRecordFanfare();
+        RENDER.triggerRecordConfetti();
         SPAWNER.spawnPopup(
           STATE.width * 0.5,
           STATE.zoneY - STATE.zoneH - 22,
@@ -1720,6 +1764,32 @@
       }
     },
 
+    triggerShake(durationSec, magPx) {
+      STATE.shakeTime = Math.max(STATE.shakeTime, durationSec);
+      STATE.shakeMag = Math.max(STATE.shakeMag, magPx);
+    },
+
+    triggerRecordConfetti() {
+      const colors = [CONFIG.COLORS.gold, CONFIG.COLORS.frost, CONFIG.COLORS.crimson, CONFIG.COLORS.frostLight, "#7ef7b4"];
+      const cx = STATE.width * 0.5;
+      const cy = Math.max(120, STATE.zoneY - STATE.zoneH * 0.85);
+      const count = CONFIG.JUICE.RECORD_CONFETTI_COUNT;
+      for (let i = 0; i < count; i += 1) {
+        const ang = -Math.PI * 0.92 + (i / Math.max(1, count - 1)) * (Math.PI * 0.84) + (Math.random() - 0.5) * 0.2;
+        const spd = 160 + Math.random() * 240;
+        SPAWNER.spawnParticle(
+          cx + (Math.random() - 0.5) * 90,
+          cy + (Math.random() - 0.5) * 18,
+          Math.cos(ang) * spd,
+          Math.sin(ang) * spd - 90,
+          5 + Math.random() * 4.5,
+          0.75 + Math.random() * 0.35,
+          colors[i % colors.length],
+          "shard"
+        );
+      }
+    },
+
     drawFrame() {
       ctx.save();
       ctx.setTransform(STATE.dpr, 0, 0, STATE.dpr, 0, 0);
@@ -2018,9 +2088,10 @@
       STATE.jingleTimer -= dt;
       if (STATE.jingleTimer <= 0) {
         const isFever = STATE.currentCombo >= CONFIG.FEVER_COMBO;
-        STATE.jingleTimer = isFever ? CONFIG.JINGLE_STEP_SEC * 0.88 : CONFIG.JINGLE_STEP_SEC;
-        AUDIO.playMusicStep(STATE.jingleStep, CONFIG.JINGLE_MELODY[STATE.jingleStep], isFever);
-        STATE.jingleStep = (STATE.jingleStep + 1) % CONFIG.JINGLE_MELODY.length;
+        const stepSec = CONFIG.AUDIO.STAGE_STEP_SEC[STATE.sceneIndex] || CONFIG.AUDIO.STAGE_STEP_SEC[0];
+        STATE.jingleTimer = isFever ? stepSec * CONFIG.AUDIO.FEVER_TEMPO_SCALE : stepSec;
+        AUDIO.playMusicStep(STATE.jingleStep, STATE.sceneIndex, isFever);
+        STATE.jingleStep = (STATE.jingleStep + 1) % CONFIG.AUDIO.JINGLE_MELODY.length;
       }
 
       const nextScene = Math.min(2, Math.floor(STATE.elapsedRun / CONFIG.STAGE_SECONDS));
@@ -2131,6 +2202,7 @@
   function toggleMute() {
     STATE.muted = !STATE.muted;
     safeSet(CONFIG.STORAGE_MUTE_KEY, STATE.muted ? "1" : "0");
+    AUDIO.setMuted(STATE.muted);
     if (!STATE.muted) AUDIO.unlock();
     UI.syncHUD();
   }
