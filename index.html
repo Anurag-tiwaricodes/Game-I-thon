@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; connect-src 'none'; frame-src 'none';">
+  <title>SnowCrunch: Wrapper Break! — Christmas Edition</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="gameCanvas" aria-label="SnowCrunch High Score Break game canvas"></canvas>
+
+  <!-- TOP HUD -->
+  <header id="hud" class="hud" aria-label="Game status">
+    <div class="hud-left">
+      <div class="brand-chip" aria-hidden="true">
+        <svg viewBox="0 0 36 36" width="26" height="26">
+          <rect x="4" y="6" width="28" height="24" rx="5" fill="#c9293f" stroke="#ffd166" stroke-width="1.6"/>
+          <rect x="8" y="10" width="6" height="16" rx="1.5" fill="#5b2b1a"/>
+          <rect x="15.5" y="10" width="5" height="16" rx="1.5" fill="#7beeff"/>
+          <rect x="22" y="10" width="6" height="16" rx="1.5" fill="#5b2b1a"/>
+          <path d="M5 17 H31" stroke="#ffffff" stroke-width="1.8" stroke-dasharray="2 2"/>
+        </svg>
+      </div>
+      <div class="score-block">
+        <div class="score-row">
+          <span class="hud-tag">SCORE</span>
+          <strong id="hudScore" class="hud-val">0</strong>
+        </div>
+        <div class="chase-row">
+          <span id="hudChaseText" class="chase-text">BEAT #1: 5,200</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-center">
+      <div class="timer-pill" id="timerPill">
+        <span class="timer-icon" aria-hidden="true">⏱</span>
+        <span id="hudTimer" class="timer-val">45.0s</span>
+      </div>
+      <div class="chase-bar-track" aria-hidden="true">
+        <div id="hudChaseFill" class="chase-bar-fill"></div>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <span id="hudComboBadge" class="combo-badge hidden">x1</span>
+      <button id="muteBtn" class="icon-btn" type="button" aria-label="Mute sound" title="Mute (M)">
+        <span id="muteIcon" aria-hidden="true">🔊</span>
+      </button>
+      <button id="pauseBtn" class="icon-btn hidden" type="button" aria-label="Pause game" title="Pause (P)">
+        <span id="pauseIcon" aria-hidden="true">⏸</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MODAL OVERLAYS -->
+  <main id="overlayLayer" class="overlay-layer">
+    <!-- TITLE SCREEN -->
+    <section id="titleCard" class="modal-card title-card" role="dialog" aria-labelledby="titleHeading">
+      <div class="hero-row">
+        <!-- Code-made SnowCrunch Logo -->
+        <svg class="logo-svg" viewBox="0 0 112 88" width="96" height="76" aria-hidden="true">
+          <rect x="6" y="10" width="100" height="68" rx="14" fill="#c7263d" stroke="#ffd166" stroke-width="2.4"/>
+          <rect x="13" y="17" width="86" height="54" rx="9" fill="#461f13" stroke="#9b5a3c" stroke-width="1.5"/>
+          <!-- 4 Wafer Fingers -->
+          <rect x="18" y="21" width="16" height="46" rx="3" fill="#6b3421" stroke="#b36c49" stroke-width="1.2"/>
+          <rect x="38" y="21" width="16" height="46" rx="3" fill="#6b3421" stroke="#b36c49" stroke-width="1.2"/>
+          <rect x="58" y="21" width="16" height="46" rx="3" fill="#6b3421" stroke="#b36c49" stroke-width="1.2"/>
+          <rect x="78" y="21" width="16" height="46" rx="3" fill="#6b3421" stroke="#b36c49" stroke-width="1.2"/>
+          <!-- Diagonal Gloss & Frosty Snap Band -->
+          <path d="M13 41 H99 V49 H13 Z" fill="#6eeeff" opacity="0.92"/>
+          <path d="M16 45 H96" stroke="#ffffff" stroke-width="2.2" stroke-dasharray="5 3"/>
+          <!-- Gold Starburst -->
+          <path d="M92 8 L94 14 L100 16 L94 18 L92 24 L90 18 L84 16 L90 14 Z" fill="#ffd166"/>
+        </svg>
+
+        <!-- Code-made Crumb the Snowman Baker Mascot -->
+        <svg class="mascot-svg" viewBox="0 0 84 88" width="74" height="78" aria-hidden="true">
+          <path d="M26 22 C28 9 43 4 56 10 C62 13 64 20 60 25 Z" fill="#d92b43" stroke="#ffd166" stroke-width="1.6"/>
+          <circle cx="62" cy="13" r="4.5" fill="#ffffff"/>
+          <rect x="23" y="21" width="38" height="8" rx="4" fill="#ffffff"/>
+          <circle cx="42" cy="63" r="20" fill="#eefaff" stroke="#6eeeff" stroke-width="1.8"/>
+          <circle cx="42" cy="37" r="14.5" fill="#f7fdff" stroke="#6eeeff" stroke-width="1.8"/>
+          <circle cx="37" cy="35" r="2.3" fill="#0d233a"/>
+          <circle cx="47" cy="35" r="2.3" fill="#0d233a"/>
+          <path d="M42 38 L52 40 L42 42 Z" fill="#ff8f36"/>
+          <rect x="27" y="45" width="30" height="7" rx="3.5" fill="#2ccce8"/>
+          <path d="M49 49 L55 61 L48 63 L44 51 Z" fill="#18a5c4"/>
+          <circle cx="42" cy="59" r="2" fill="#3d1e13"/>
+          <circle cx="42" cy="68" r="2" fill="#3d1e13"/>
+          <path d="M23 56 L11 46 M61 56 L72 48" stroke="#754126" stroke-width="3" stroke-linecap="round"/>
+          <rect x="6" y="38" width="10" height="12" rx="2" transform="rotate(-15 6 38)" fill="#5c2c1b" stroke="#ffd166" stroke-width="1"/>
+        </svg>
+      </div>
+
+      <div class="title-header">
+        <span class="brand-eyebrow">SNOWCRUNCH HOLIDAY WAFER CO.</span>
+        <h1 id="titleHeading" class="brand-title">WRAPPER BREAK!</h1>
+        <p class="title-sub">45s High-Score Blitz • Tap lanes or press A / S / D</p>
+      </div>
+
+      <div class="legend-strip">
+        <span class="leg-pill leg-choco">🍫 BREAK IN ZONE</span>
+        <span class="leg-pill leg-gold">★ GOLD +2s &amp; 2x</span>
+        <span class="leg-pill leg-coal">🔥 SKIP COAL</span>
+      </div>
+
+      <div class="player-tag-row">
+        <label for="playerNameInput" class="tag-label">TAG</label>
+        <input id="playerNameInput" class="tag-input" type="text" maxlength="8" autocomplete="off" spellcheck="false" value="YOU" aria-label="Player leaderboard tag">
+        <span class="best-chip">BEST: <strong id="titleBestScore">0</strong></span>
+      </div>
+
+      <div class="board-box" aria-label="Top 5 Leaderboard">
+        <div class="board-head">
+          <span>🏆 TOP 5 LEADERBOARD</span>
+          <span class="board-sub">BEAT YOUR BEST</span>
+        </div>
+        <ol id="titleBoardList" class="board-list"></ol>
+      </div>
+
+      <button id="startBtn" class="primary-btn" type="button">BREAK TO PLAY</button>
+    </section>
+
+    <!-- PAUSE SCREEN -->
+    <section id="pauseCard" class="modal-card compact-card hidden" role="dialog" aria-labelledby="pauseHeading">
+      <h2 id="pauseHeading" class="modal-title">BREAK PAUSED</h2>
+      <p class="modal-sub">Crumb is chilling the wafers.</p>
+      <div class="stat-strip">
+        <div class="stat-item">
+          <span class="stat-label">SCORE</span>
+          <strong id="pauseScore" class="stat-val">0</strong>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">TIME LEFT</span>
+          <strong id="pauseTime" class="stat-val">45.0s</strong>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">COMBO</span>
+          <strong id="pauseCombo" class="stat-val">x0</strong>
+        </div>
+      </div>
+      <div class="btn-stack">
+        <button id="resumeBtn" class="primary-btn" type="button">RESUME</button>
+        <button id="pauseRestartBtn" class="secondary-btn" type="button">RESTART BLITZ</button>
+      </div>
+    </section>
+
+    <!-- GAME OVER SCREEN -->
+    <section id="gameOverCard" class="modal-card gameover-card hidden" role="dialog" aria-labelledby="gameOverHeading">
+      <div class="go-top-row">
+        <svg id="goMascotSvg" class="mascot-go" viewBox="0 0 84 88" width="58" height="60" aria-hidden="true">
+          <path d="M26 22 C28 9 43 4 56 10 C62 13 64 20 60 25 Z" fill="#d92b43" stroke="#ffd166" stroke-width="1.6"/>
+          <circle cx="62" cy="13" r="4.5" fill="#ffffff"/>
+          <rect x="23" y="21" width="38" height="8" rx="4" fill="#ffffff"/>
+          <circle cx="42" cy="63" r="20" fill="#eefaff" stroke="#6eeeff" stroke-width="1.8"/>
+          <circle cx="42" cy="37" r="14.5" fill="#f7fdff" stroke="#6eeeff" stroke-width="1.8"/>
+          <g id="goEyesWin">
+            <path d="M33 35 Q37 31 40 35" stroke="#0d233a" stroke-width="2.3" stroke-linecap="round" fill="none"/>
+            <path d="M44 35 Q48 31 51 35" stroke="#0d233a" stroke-width="2.3" stroke-linecap="round" fill="none"/>
+            <path d="M70 20 L72 25 L77 27 L72 29 L70 34 L68 29 L63 27 L68 25 Z" fill="#ffd166"/>
+          </g>
+          <g id="goEyesTry" class="hidden">
+            <circle cx="37" cy="35" r="2.4" fill="#0d233a"/>
+            <circle cx="47" cy="35" r="2.4" fill="#0d233a"/>
+          </g>
+          <path d="M42 38 L52 40 L42 42 Z" fill="#ff8f36"/>
+          <rect x="27" y="45" width="30" height="7" rx="3.5" fill="#2ccce8"/>
+          <path d="M49 49 L55 61 L48 63 L44 51 Z" fill="#18a5c4"/>
+        </svg>
+        <div class="go-head-text">
+          <span id="newRecordBadge" class="record-badge hidden">★ NEW #1 RECORD! ★</span>
+          <h2 id="gameOverHeading" class="modal-title">BLITZ COMPLETE!</h2>
+          <p id="goRankLine" class="go-rank-line">Rank #1 on Leaderboard!</p>
+        </div>
+      </div>
+
+      <div class="stat-strip">
+        <div class="stat-item">
+          <span class="stat-label">SCORE</span>
+          <strong id="finalScore" class="stat-val">0</strong>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">YOUR BEST</span>
+          <strong id="finalBest" class="stat-val">0</strong>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">MAX COMBO</span>
+          <strong id="finalCombo" class="stat-val">x0</strong>
+        </div>
+      </div>
+
+      <div class="go-columns">
+        <div class="board-box compact-board" aria-label="Updated Leaderboard">
+          <div class="board-head">
+            <span>🏆 LEADERBOARD</span>
+            <span id="goDeltaText" class="board-sub">BEAT #1!</span>
+          </div>
+          <ol id="goBoardList" class="board-list"></ol>
+        </div>
+
+        <div class="voucher-box">
+          <div class="voucher-head">
+            <span class="voucher-brand">SNOWCRUNCH REWARD</span>
+            <strong id="voucherOffer" class="voucher-offer">10% OFF</strong>
+          </div>
+          <div class="voucher-code-line">
+            <code id="voucherCode" class="voucher-code">CRUNCH10</code>
+            <span id="voucherTier" class="voucher-tier">Wafer Fan</span>
+          </div>
+          <canvas id="barcodeCanvas" class="barcode-canvas" width="180" height="26" aria-label="Demo reward barcode"></canvas>
+          <p class="voucher-note">Made-up demo code • Not redeemable</p>
+        </div>
+      </div>
+
+      <div class="btn-stack">
+        <button id="restartBtn" class="primary-btn" type="button">BEAT IT AGAIN</button>
+        <button id="shareBtn" class="secondary-btn" type="button">COPY SCORE CARD</button>
+      </div>
+      <p id="shareFeedback" class="share-feedback" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <script src="script.js" defer></script>
+</body>
+</html>
